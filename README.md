@@ -31,8 +31,9 @@ Rollback: Apps Script, Deploy, Manage deployments, Edit, choose the previous ver
    - `SHEET_ID`: the Sheet's ID.
    - `ACCESS_CODE`: the code people type once per phone to open the app.
    - `TOKEN_SALT`: long random text (30+ characters) used to sign the token saved on each phone.
-   - `VEHICLE_PHOTO_FOLDER_ID`, `VEHICLE_DOCS_FOLDER_ID`, `FUEL_BILL_FOLDER_ID`: Drive folders chosen by the owner
-     for vehicle photos, vehicle documents and fuel bills (the same ID may be used for all three).
+   - `VEHICLE_PHOTO_FOLDER_ID`, `VEHICLE_DOCS_FOLDER_ID`, `FUEL_BILL_FOLDER_ID`, `ODOMETER_PHOTO_FOLDER_ID`:
+     Drive folders chosen by the owner for vehicle photos, vehicle documents, fuel bills and the starting/ending KM
+     photos of personal vehicle trips (the same ID may be used for more than one).
      The code never creates folders; if one is missing, that upload stops with a message and nothing is saved.
    Changing `ACCESS_CODE` (or `TOKEN_SALT`) makes every phone ask for the code again.
 3. Repository secrets (Settings, Secrets and variables, Actions):

@@ -46,7 +46,8 @@ const HEADERS = {
     'Fuel_Filled', 'Fuel_Type', 'Payment_Mode', 'Indent_No', 'Fuel_Litres', 'Fuel_Amount', 'Remarks', 'Submitted_By'],
   Personal_Log: ['Timestamp', 'Log_ID', 'Vehicle_ID', 'Vehicle_Number', 'Owner_Name', 'Trip_Date',
     'Starting_KM', 'Ending_KM', 'Total_KM', 'Purpose', 'From_Location', 'To_Location',
-    'Fuel_Filled', 'Fuel_Amount', 'Fuel_Bill_URL', 'Remarks', 'Submitted_By']
+    'Fuel_Filled', 'Fuel_Amount', 'Fuel_Bill_URL', 'Remarks', 'Submitted_By',
+    'Start_KM_Photo_URL', 'End_KM_Photo_URL']
 };
 
 const DEFAULT_SETTINGS = [
@@ -58,7 +59,8 @@ const DEFAULT_SETTINGS = [
 const FOLDER_PROPS = {
   photo: 'VEHICLE_PHOTO_FOLDER_ID',   // photos added with vehicles
   docs: 'VEHICLE_DOCS_FOLDER_ID',     // RC, insurance, PUC and other vehicle documents
-  bill: 'FUEL_BILL_FOLDER_ID'         // fuel bill photos from personal vehicle trips
+  bill: 'FUEL_BILL_FOLDER_ID',        // fuel bill photos from personal vehicle trips
+  odometer: 'ODOMETER_PHOTO_FOLDER_ID' // starting / ending KM photos from personal vehicle trips
 };
 
 const KIND_SHEET = { dept: SH.DEPT, supp: SH.SUPP, pers: SH.PERS };
@@ -137,7 +139,8 @@ const API_ = {
   setPersonalStatus: function (a) { return setPersonalStatus(a[0], a[1], a[2]); },
   submitDeptLog: function (a) { return submitDeptLog(a[0], a[1]); },
   submitSupportiveLog: function (a) { return submitSupportiveLog(a[0], a[1]); },
-  submitPersonalLog: function (a) { return submitPersonalLog(a[0], a[1]); }
+  submitPersonalLog: function (a) { return submitPersonalLog(a[0], a[1]); },
+  updateVehicleFiles: function (a) { return updateVehicleFiles(a[0], a[1], a[2], a[3], a[4]); }
 };
 
 function doPost(e) {
@@ -363,6 +366,12 @@ function saveFiles_(list, kind, prefix) {
     .map(function (f) { return saveFile_(f, kind, prefix); }).join('\n');
 }
 
+function reqImage_(f, label) {
+  if (!f || !f.data) throw new Error(label + ' is required.');
+  if (!/^image\//i.test(String(f.mimeType || ''))) throw new Error(label + ' must be a photo.');
+  return f;
+}
+
 function fileIdFromUrl_(u) {
   const m = String(u || '').match(/[-\w]{25,}/);
   return m ? m[0] : '';
@@ -532,14 +541,17 @@ function setPersonalStatus(auth, vid, status) {
 }
 
 // ---------- Fuel rules ----------
-/** Department & Supportive: Indent only; Cash allowed only for CNG in Dept Fleet when ALLOW_CNG_CASH = TRUE. */
+/**
+ * Department & Supportive: litres only (no amount). Indent only; Cash allowed only for CNG in
+ * Dept Fleet when ALLOW_CNG_CASH = TRUE. Fuel_Amount column is kept for older rows only.
+ */
 function deptFuel_(p, allowCngCash) {
   if (!truthy_(p.fuelFilled)) return { Fuel_Filled: 'No' };
   const type = reqStr_(p.fuelType, 'Fuel type');
   const mode = optStr_(p.paymentMode) || 'Indent';
   const out = {
     Fuel_Filled: 'Yes', Fuel_Type: type, Payment_Mode: mode,
-    Fuel_Litres: optNum_(p.fuelLitres, 'Fuel litres'), Fuel_Amount: optNum_(p.fuelAmount, 'Fuel amount')
+    Fuel_Litres: reqNum_(p.fuelLitres, 'Fuel litres', 0.01)
   };
   if (mode === 'Indent') {
     out.Indent_No = reqStr_(p.indentNo, 'Indent number');
@@ -547,7 +559,6 @@ function deptFuel_(p, allowCngCash) {
     if (!(allowCngCash && type === 'CNG')) {
       throw new Error('Department fuel must be filled on Indent. Cash is allowed only for CNG.');
     }
-    out.Fuel_Amount = reqNum_(p.fuelAmount, 'Fuel amount (₹)', 1);
   } else {
     throw new Error('Invalid payment mode.');
   }
@@ -625,14 +636,66 @@ function submitPersonalLog(auth, p) {
       Purpose: reqStr_(p.purpose, 'Purpose'), From_Location: optStr_(p.fromLocation), To_Location: optStr_(p.toLocation),
       Fuel_Filled: 'No', Remarks: optStr_(p.remarks), Submitted_By: userEmail_()
     };
-    if (truthy_(p.fuelFilled)) {
+    // Check everything before saving any file, so a rejected trip leaves nothing in Drive.
+    reqImage_(p.startPhoto, 'Starting KM photo');
+    reqImage_(p.endPhoto, 'Ending KM photo');
+    const fuel = truthy_(p.fuelFilled);
+    if (fuel) {
       row.Fuel_Filled = 'Yes';
       row.Fuel_Amount = reqNum_(p.fuelAmount, 'Fuel amount (₹)', 1);
-      if (!p.fuelBill || !p.fuelBill.data) throw new Error('A fuel bill photo is required when fuel is filled.');
-      row.Fuel_Bill_URL = saveFile_(p.fuelBill, 'bill', v.Vehicle_ID);
+      reqImage_(p.fuelBill, 'Fuel bill photo');
     }
+    row.Start_KM_Photo_URL = saveFile_(p.startPhoto, 'odometer', v.Vehicle_ID + '_START');
+    row.End_KM_Photo_URL = saveFile_(p.endPhoto, 'odometer', v.Vehicle_ID + '_END');
+    if (fuel) row.Fuel_Bill_URL = saveFile_(p.fuelBill, 'bill', v.Vehicle_ID);
     appendRow_(SH.PERS_LOG, row);
     updateFields_(SH.PERS, v._row, { Last_Ending_KM: end, Last_Updated: now_() });
     return { logId: row.Log_ID, totalKm: end - start, lastEnd: end };
+  });
+}
+
+// ---------- Edit vehicle photo / documents ----------
+/**
+ * Replace the vehicle photo and/or add more documents. PIN by category:
+ *  - dept: admin PIN (Settings ADMIN_PIN)
+ *  - supp: today's DDMM PIN
+ *  - pers: last 4 digits of the vehicle number
+ * The old photo file stays in Drive; only the link in the Sheet changes.
+ */
+function updateVehicleFiles(auth, kind, vid, pin, p) {
+  requireAuth_(auth);
+  p = p || {};
+  const hasPhoto = !!(p.photo && p.photo.data);
+  const docs = (p.documents || []).filter(function (f) { return f && f.data; });
+  if (!hasPhoto && !docs.length) throw new Error('Choose a new photo or at least one document.');
+  if (hasPhoto) reqImage_(p.photo, 'Vehicle photo');
+
+  return withLock_(function () {
+    const v = findVehicle_(kind, vid);
+    if (!v) throw new Error('Vehicle not found.');
+
+    const cache = CacheService.getScriptCache();
+    const key = 'edit_' + kind + '_' + String(v.Vehicle_ID);
+    const tries = Number(cache.get(key) || 0);
+    if (tries >= PIN_MAX_ATTEMPTS) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
+    let ok;
+    if (kind === 'dept') ok = String(pin || '').trim() === String(settings_().ADMIN_PIN || '2026').trim();
+    else if (kind === 'supp') ok = String(pin || '').trim() === todayDDMM_();
+    else ok = String(pin || '').trim() === last4_(v.Vehicle_Number || v.Vehicle_ID);
+    if (!ok) {
+      cache.put(key, String(tries + 1), PIN_LOCK_SECONDS);
+      throw new Error('Incorrect PIN.');
+    }
+    cache.remove(key);
+
+    const upd = { Last_Updated: now_() };
+    if (hasPhoto) upd.Photo_URL = saveFile_(p.photo, 'photo', v.Vehicle_ID);
+    if (docs.length) {
+      const added = saveFiles_(docs, 'docs', v.Vehicle_ID);
+      const old = String(v.Document_URLs || '').trim();
+      upd.Document_URLs = old ? old + '\n' + added : added;
+    }
+    updateFields_(KIND_SHEET[kind], v._row, upd);
+    return publicVehicle_(kind, findVehicle_(kind, vid));
   });
 }

@@ -65,6 +65,10 @@
     .doc img { max-width:100%; border-radius:8px; margin-top:6px; }
     .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#1c2a22; color:#fff; padding:12px 18px; border-radius:10px; z-index:30; max-width:90%; font-size:15px; }
     .toast.err { background:var(--bad); }
+    .kmphoto { margin-top:6px; }
+    .kmphoto img { max-width:100%; max-height:180px; border-radius:8px; display:block; margin-top:6px; }
+    .kmmsg { font-size:13px; margin-top:4px; }
+    .kmmsg.ok { color:var(--g); } .kmmsg.bad { color:var(--bad); } .kmmsg.warnc { color:#8a5a00; }
     .qrwrap { display:flex; justify-content:center; margin:12px 0; }
     @media (max-width:480px) { .row2 { grid-template-columns:1fr; } .cat { min-height:130px; } }
     @media print { body * { visibility:hidden; } #modal, #modal * { visibility:visible; } #modal { position:absolute; inset:0; background:#fff; } .modal-close, .noprint { display:none; } }
@@ -141,10 +145,7 @@
                 <select name="paymentMode" id="fleetPay"><option value="Indent">Indent</option><option value="Cash">Cash (CNG only)</option></select></div>
             </div>
             <div id="fleetIndentWrap"><label>Indent number <span class="req">*</span></label><input name="indentNo" id="fleetIndent"></div>
-            <div class="row2">
-              <div><label>Litres / kg</label><input name="fuelLitres" type="number" inputmode="decimal" min="0" step="any"></div>
-              <div><label>Amount (₹)<span id="fleetAmtReq" class="req hidden"> *</span></label><input name="fuelAmount" id="fleetAmt" type="number" inputmode="decimal" min="0" step="any"></div>
-            </div>
+            <label>Litres (kg for CNG) <span class="req">*</span></label><input name="fuelLitres" id="fleetLitres" type="number" inputmode="decimal" min="0" step="any">
             <p class="hint" id="fleetFuelRule">Department fuel must be filled on Indent.</p>
           </div>
 
@@ -206,10 +207,7 @@
               <div><label>Payment mode</label><input value="Indent" disabled></div>
             </div>
             <label>Indent number <span class="req">*</span></label><input name="indentNo" id="suppIndent">
-            <div class="row2">
-              <div><label>Litres / kg</label><input name="fuelLitres" type="number" inputmode="decimal" min="0" step="any"></div>
-              <div><label>Amount (₹)</label><input name="fuelAmount" type="number" inputmode="decimal" min="0" step="any"></div>
-            </div>
+            <label>Litres (kg for CNG) <span class="req">*</span></label><input name="fuelLitres" id="suppLitres" type="number" inputmode="decimal" min="0" step="any">
             <p class="hint">Fuel for department work must be on Indent only.</p>
           </div>
           <label>Remarks</label><input name="remarks">
@@ -252,6 +250,16 @@
           <div><label>Ending KM <span class="req">*</span></label><input name="endingKm" id="persEnd" type="number" inputmode="numeric" min="0" step="any" required></div>
         </div>
         <div id="persTotal" class="total">Total KM: —</div>
+        <div class="row2">
+          <div class="kmphoto"><label>Starting KM photo <span class="req">*</span></label>
+            <input type="file" id="persStartPhoto" accept="image/*" capture="environment" required>
+            <div class="kmmsg" id="persStartPhotoMsg"></div><img id="persStartPhotoPrev" class="hidden" alt="Starting KM photo"></div>
+          <div class="kmphoto"><label>Ending KM photo <span class="req">*</span></label>
+            <input type="file" id="persEndPhoto" accept="image/*" capture="environment" required>
+            <div class="kmmsg" id="persEndPhotoMsg"></div><img id="persEndPhotoPrev" class="hidden" alt="Ending KM photo"></div>
+        </div>
+        <p class="hint">Take each photo close to the odometer, in good light, so the full KM reading is sharp. Type the KM numbers above yourself; they are not read from the photos.</p>
+        <label class="check"><input type="checkbox" id="persKmOk"> Both KM readings are clear and match the numbers I typed</label>
         <label>Purpose <span class="req">*</span></label><textarea name="purpose" required></textarea>
         <div class="row2">
           <div><label>From location</label><input name="fromLocation"></div>
@@ -282,7 +290,7 @@
           </div>
           <div class="row2">
             <div><label>Phone</label><input name="phone" type="tel" inputmode="tel"></div>
-            <div><label>Vehicle type</label><select name="vehicleType"><option>Two-Wheeler</option><option>Car</option><option>Other</option></select></div>
+            <div><label>Vehicle type</label><select name="vehicleType"><option>Two-Wheeler</option><option>Four-Wheeler</option><option>Car</option><option>Jeep</option><option>Van</option><option>Pickup / Truck</option><option>Bus</option><option>Tractor</option><option>Other</option></select></div>
           </div>
           <div class="row2">
             <div><label>Fuel type</label><select name="fuelType"><option>Petrol</option><option>Diesel</option><option>CNG</option><option>Electric</option></select></div>
@@ -391,7 +399,8 @@
 
   // ---------- Files ----------
   var MAX_MB = 10;
-  function readFile(file) {
+  function readFile(file, opts) {
+    opts = opts || {};
     return new Promise(function (resolve, reject) {
       var isImg = /^image\/(jpeg|jpg|png|webp)$/i.test(file.type);
       if (!isImg && file.size > MAX_MB * 1048576) return reject(new Error(file.name + ' is larger than ' + MAX_MB + ' MB.'));
@@ -403,10 +412,10 @@
         if (!isImg) return resolve(raw());
         var img = new Image();
         img.onload = function () {
-          var max = 1600, s = Math.min(1, max / Math.max(img.width, img.height));
+          var max = opts.maxDim || 1600, s = Math.min(1, max / Math.max(img.width, img.height));
           var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          resolve({ name: file.name.replace(/\.[^.]+$/, '') + '.jpg', mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] });
+          resolve({ name: file.name.replace(/\.[^.]+$/, '') + '.jpg', mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', opts.quality || 0.82).split(',')[1] });
         };
         img.onerror = function () { resolve(raw()); };
         img.src = dataUrl;
@@ -414,9 +423,38 @@
       fr.readAsDataURL(file);
     });
   }
-  function readInputFiles(input) {
+  function readInputFiles(input, opts) {
     var files = input && input.files ? Array.prototype.slice.call(input.files) : [];
-    return Promise.all(files.map(readFile));
+    return Promise.all(files.map(function (f) { return readFile(f, opts); }));
+  }
+
+  // Photo clarity check (no reading of numbers): blocks non-photos and very small images,
+  // warns about dark or blurry photos. Returns {ok, level, msg}.
+  function checkPhoto(file) {
+    return new Promise(function (resolve) {
+      if (!file) return resolve({ ok: false, level: 'bad', msg: 'Photo required.' });
+      if (!/^image\//i.test(file.type)) return resolve({ ok: false, level: 'bad', msg: 'This is not a photo. Please take a photo of the odometer.' });
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onerror = function () { resolve({ ok: false, level: 'bad', msg: 'Could not open this photo. Please take it again.' }); };
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (Math.max(w, h) < 640 || Math.min(w, h) < 360) return resolve({ ok: false, level: 'bad', msg: 'Photo is too small (' + w + '×' + h + '). Please take it with the camera, not a screenshot.', url: url });
+        var cw = 320, ch = Math.round(h * cw / w), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+        var ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, cw, ch);
+        var d = ctx.getImageData(0, 0, cw, ch).data, g = new Float32Array(cw * ch), sum = 0;
+        for (var i = 0, j = 0; i < d.length; i += 4, j++) { g[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; sum += g[j]; }
+        var mean = sum / g.length, lap = 0, lap2 = 0, n = 0;
+        for (var y = 1; y < ch - 1; y++) for (var x = 1; x < cw - 1; x++) {
+          var k = y * cw + x, L = 4 * g[k] - g[k - 1] - g[k + 1] - g[k - cw] - g[k + cw];
+          lap += L; lap2 += L * L; n++;
+        }
+        var sharp = lap2 / n - Math.pow(lap / n, 2);
+        if (mean < 45) return resolve({ ok: true, level: 'warnc', msg: '⚠️ Photo looks dark. Retake in better light if the KM is hard to read.', url: url });
+        if (sharp < 40) return resolve({ ok: true, level: 'warnc', msg: '⚠️ Photo may be blurry. Retake if the KM is hard to read.', url: url });
+        resolve({ ok: true, level: 'ok', msg: '✓ Photo looks clear. Check the KM is readable.', url: url });
+      };
+      img.src = url;
+    });
   }
   function formValues(form) {
     var o = {};
@@ -448,10 +486,12 @@
       '<div><div class="plate">' + esc(v.number) + '</div><div class="meta">' + meta.join(' · ') + '</div>' +
       '<div class="vc-actions">' +
         '<button type="button" class="btn ghost small" data-act="docs">📄 Documents</button>' +
+        '<button type="button" class="btn ghost small" data-act="edit">✏️ Edit photo / documents</button>' +
         (v.kind === 'dept' ? '<button type="button" class="btn ghost small" data-act="qr">▦ QR code</button>' : '') +
       '</div></div>';
     el.classList.remove('hidden');
     el.querySelector('[data-act=docs]').onclick = function () { openDocs(v); };
+    el.querySelector('[data-act=edit]').onclick = function () { openEdit(v, el); };
     var q = el.querySelector('[data-act=qr]'); if (q) q.onclick = function () { showQr(v); };
     if (v.hasPhoto) loadPhoto(el, v);
   }
@@ -502,6 +542,35 @@
     }
     $('docGo').onclick = go;
     pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+  }
+
+  function openEdit(v, cardEl) {
+    var pinHint = v.kind === 'dept' ? 'Admin PIN' : v.kind === 'supp' ? "Today's PIN (DDMM)" : 'Last 4 digits of the vehicle number';
+    openModal('<h3>Edit — ' + esc(v.number) + '</h3>' +
+      '<p class="hint">Replace the vehicle photo and/or add more documents. Existing documents are kept.</p>' +
+      '<label>New vehicle photo (optional)</label><input type="file" id="editPhoto" accept="image/*">' +
+      '<img id="editPrev" class="hidden" style="max-width:100%;max-height:200px;border-radius:8px;margin-top:6px">' +
+      '<label>Add documents (optional)</label><input type="file" id="editDocs" accept="image/*,application/pdf" multiple>' +
+      '<label>' + pinHint + ' <span class="req">*</span></label><input id="editPin" type="password" inputmode="numeric">' +
+      '<button class="btn full" id="editSave" type="button">Save changes</button><p class="hint" id="editMsg" style="color:#b3261e"></p>');
+    $('editPhoto').addEventListener('change', function () {
+      var f = this.files[0], pv = $('editPrev');
+      if (f && /^image\//.test(f.type)) { pv.src = URL.createObjectURL(f); pv.classList.remove('hidden'); } else pv.classList.add('hidden');
+    });
+    $('editSave').onclick = function () {
+      var b = this, msg = $('editMsg');
+      if (!$('editPhoto').files.length && !$('editDocs').files.length) { msg.textContent = 'Choose a new photo or at least one document.'; return; }
+      if (!$('editPin').value.trim()) { msg.textContent = 'Enter the PIN.'; return; }
+      b.disabled = true; b.textContent = 'Saving…'; msg.textContent = '';
+      Promise.all([readInputFiles($('editPhoto')), readInputFiles($('editDocs'))]).then(function (f) {
+        return run('updateVehicleFiles', v.kind, v.id, $('editPin').value.trim(), { photo: f[0][0] || null, documents: f[1] });
+      }).then(function (nv) {
+        v.hasPhoto = nv.hasPhoto; v.hasDocs = nv.hasDocs;
+        delete PHOTO_CACHE[v.kind + ':' + v.id];
+        closeModal(); renderCard(cardEl, v);
+        toast('✅ ' + v.number + ' updated.');
+      }).catch(function (e) { msg.textContent = errMsg(e); b.disabled = false; b.textContent = 'Save changes'; });
+    };
   }
 
   function qrUrl(v) { return location.origin + location.pathname + '?mode=dept&vid=' + encodeURIComponent(v.id); }
@@ -559,8 +628,7 @@
     var cash = $('fleetPay').value === 'Cash';
     $('fleetIndentWrap').classList.toggle('hidden', cash);
     $('fleetIndent').required = on && !cash;
-    $('fleetAmt').required = on && cash;
-    $('fleetAmtReq').classList.toggle('hidden', !cash);
+    $('fleetLitres').required = on;
     $('fleetFuelRule').textContent = DATA.allowCngCash ? 'Department fuel must be filled on Indent. Cash is allowed only for CNG.' : 'Department fuel must be filled on Indent.';
     // default fuel type to vehicle's fuel
   }
@@ -628,7 +696,7 @@
   }
   $('suppSelect').addEventListener('change', onSuppChange);
   ['suppStart', 'suppEnd'].forEach(function (id) { $(id).addEventListener('input', function () { calcTotal('supp'); }); });
-  $('suppFuel').addEventListener('change', function () { var on = this.checked; $('suppFuelBox').classList.toggle('hidden', !on); $('suppIndent').required = on; });
+  $('suppFuel').addEventListener('change', function () { var on = this.checked; $('suppFuelBox').classList.toggle('hidden', !on); $('suppIndent').required = on; $('suppLitres').required = on; });
 
   $('suppForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -667,20 +735,49 @@
     $('persAmt').required = on; $('persBill').required = on;
   });
 
+  var KM_CHECK = { persStartPhoto: null, persEndPhoto: null };
+  ['persStartPhoto', 'persEndPhoto'].forEach(function (id) {
+    $(id).addEventListener('change', function () {
+      var f = this.files[0], msg = $(id + 'Msg'), pv = $(id + 'Prev');
+      KM_CHECK[id] = null; msg.textContent = f ? 'Checking photo…' : ''; msg.className = 'kmmsg'; pv.classList.add('hidden');
+      if (!f) return;
+      checkPhoto(f).then(function (r) {
+        KM_CHECK[id] = r; msg.textContent = r.msg; msg.className = 'kmmsg ' + r.level;
+        if (r.url) { pv.src = r.url; pv.classList.remove('hidden'); }
+      });
+    });
+  });
+  function resetKmPhotos() {
+    ['persStartPhoto', 'persEndPhoto'].forEach(function (id) {
+      KM_CHECK[id] = null; $(id + 'Msg').textContent = ''; $(id + 'Prev').classList.add('hidden');
+    });
+  }
+
   $('persForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var form = this, v = curPers(); if (!v) return;
     var t = calcTotal('pers'); if (!(t > 0)) { toast('Ending KM must be greater than Starting KM.', true); return; }
     var p = formValues(form); p.vid = v.id;
+    var ks = KM_CHECK.persStartPhoto, ke = KM_CHECK.persEndPhoto;
+    if (!$('persStartPhoto').files.length || !$('persEndPhoto').files.length) { toast('Add both the Starting KM and Ending KM photos.', true); return; }
+    if (!ks || !ke) { toast('Please wait, checking the photos…', true); return; }
+    if (!ks.ok || !ke.ok) { toast('Please retake the KM photo marked in red.', true); return; }
+    if (!$('persKmOk').checked) { toast('Please confirm both KM readings are clear and match the numbers.', true); return; }
     if (p.fuelFilled) {
       if (!(Number(p.fuelAmount) > 0)) { toast('Enter the total fuel amount (₹).', true); return; }
       if (!$('persBill').files.length) { toast('Please attach a photo of the fuel bill.', true); return; }
     }
     busy(form, true);
-    (p.fuelFilled ? readInputFiles($('persBill')) : Promise.resolve([]))
-      .then(function (f) { p.fuelBill = f[0] || null; return run('submitPersonalLog', p); })
+    var kmOpts = { maxDim: 2000, quality: 0.88 };
+    Promise.all([
+      readInputFiles($('persStartPhoto'), kmOpts), readInputFiles($('persEndPhoto'), kmOpts),
+      p.fuelFilled ? readInputFiles($('persBill')) : Promise.resolve([])
+    ]).then(function (f) {
+        p.startPhoto = f[0][0] || null; p.endPhoto = f[1][0] || null; p.fuelBill = f[2][0] || null;
+        return run('submitPersonalLog', p);
+      })
       .then(function (r) {
-        v.lastEnd = r.lastEnd; var hadFuel = p.fuelFilled; form.reset(); $('persFuelBox').classList.add('hidden'); onPersChange();
+        v.lastEnd = r.lastEnd; var hadFuel = p.fuelFilled; form.reset(); resetKmPhotos(); $('persFuelBox').classList.add('hidden'); onPersChange();
         toast('✅ Trip saved — ' + r.totalKm + ' km.' + (hadFuel ? ' Remember to submit the physical fuel bill.' : ''));
       }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
   });
