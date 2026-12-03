@@ -6,12 +6,15 @@ go to a Drive folder **Vehicle Log Uploads** (created automatically). Only code 
 other than the Apps Script project's Script ID.
 
 ```
-src/Code.gs          backend (sheet tabs, Drive uploads, PIN checks, fuel rules)
-src/Index.html       web app page
-src/appsscript.json  manifest (Asia/Kolkata, web app settings)
+index.html           the form page, served by GitHub Pages: https://hasiruchikkaballapura.github.io/Vehicle_Logs/
+src/Code.gs          Apps Script backend (data only): sheet tabs, Drive uploads, PIN checks, fuel rules
+src/appsscript.json  manifest (Asia/Kolkata, web app open to anyone with the link)
 src/.clasp.json      Script ID of the Apps Script project
 .github/workflows/deploy.yml   sends src/ to Apps Script and launches a New version
 ```
+
+The page calls the backend's /exec link (SCRIPT_URL in index.html). Changes to index.html go live through
+GitHub Pages; changes to src/ go live through the workflow.
 
 ## How changes go live
 The owner asks for a change, Claude explains it and waits for "yes", then commits to `src/` on `main`.
@@ -28,6 +31,9 @@ Rollback: Apps Script, Deploy, Manage deployments, Edit, choose the previous ver
    - `SHEET_ID`: the Sheet's ID.
    - `ACCESS_CODE`: the code people type once per phone to open the app.
    - `TOKEN_SALT`: long random text (30+ characters) used to sign the token saved on each phone.
+   - `VEHICLE_PHOTO_FOLDER_ID`, `VEHICLE_DOCS_FOLDER_ID`, `FUEL_BILL_FOLDER_ID`: Drive folders chosen by the owner
+     for vehicle photos, vehicle documents and fuel bills (the same ID may be used for all three).
+     The code never creates folders; if one is missing, that upload stops with a message and nothing is saved.
    Changing `ACCESS_CODE` (or `TOKEN_SALT`) makes every phone ask for the code again.
 3. Repository secrets (Settings, Secrets and variables, Actions):
    - `CLASPRC_JSON`: contents of `.clasprc.json` from a fresh `clasp login` (clasp 2.4.2, department account);
@@ -35,7 +41,8 @@ Rollback: Apps Script, Deploy, Manage deployments, Edit, choose the previous ver
    - `DEPLOYMENT_ID`: the existing web app deployment ID (Deploy, Manage deployments, starts with AKfycb).
 4. Actions, **Vehicle Log - deploy to Apps Script**, Run workflow with "Only compare" ticked: check the result.
    Then run it again unticked to go live.
-5. In the Apps Script editor run `setup` once (creates the Sheet tabs).
+5. In the Apps Script editor run `setup` once (creates the Sheet tabs and checks the three folders).
+6. GitHub Pages: Settings, Pages, Deploy from a branch, main, / (root).
 
 ## Access
 The web app is open to anyone with the link (no Google sign-in), so the page asks for `ACCESS_CODE` once per phone.
@@ -45,8 +52,9 @@ for 10 minutes (30 from all phones lock everyone for 10 minutes).
 ## Sheet tabs (created automatically)
 `Settings`, `Dept_Vehicles`, `Supportive_Vehicles`, `Personal_Vehicles`, `Dept_Log`, `Supportive_Log`, `Personal_Log`.
 Existing tabs are kept; missing columns are added at the end. `Settings`: `ADMIN_PIN` (default 2026),
-`ALLOW_CNG_CASH` (TRUE/FALSE), `UPLOAD_FOLDER_ID`.
+`ALLOW_CNG_CASH` (TRUE/FALSE).
 
 ## Links
-- QR link for a department vehicle: `<exec link>?mode=dept&vid=<VEHICLE_ID>`
+- Form: https://hasiruchikkaballapura.github.io/Vehicle_Logs/
+- QR link for a department vehicle: `https://hasiruchikkaballapura.github.io/Vehicle_Logs/?mode=dept&vid=<VEHICLE_ID>`
 - Other deep links: `?mode=supportive`, `?mode=personal`

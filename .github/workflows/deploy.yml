@@ -1,4 +1,4 @@
-# Vehicle Log: sends src/ (Code.gs, Index.html, appsscript.json) to Apps Script and makes it live
+# Vehicle Log: sends src/ (Code.gs, appsscript.json) to Apps Script and makes it live
 # (same as Deploy -> Manage deployments -> New version; the /exec link and QR codes stay the same).
 # Runs when files in src/ change on main, or by hand from the Actions tab.
 # Needs two repository secrets: CLASPRC_JSON (sign-in key) and DEPLOYMENT_ID. Until they exist, it does nothing.
@@ -46,7 +46,7 @@ jobs:
         run: |
           mkdir -p /tmp/live && cp .clasp.json /tmp/live/
           (cd /tmp/live && clasp pull > /dev/null && echo "Files in Apps Script:" && ls)
-          for f in Code.gs Index.html appsscript.json; do
+          for f in Code.gs appsscript.json; do
             LIVE=/tmp/live/$f
             [ "$f" = Code.gs ] && [ ! -f "$LIVE" ] && LIVE=/tmp/live/Code.js   # clasp saves Code.gs as Code.js
             if [ ! -f "$LIVE" ]; then echo "$f: NEW (not in Apps Script yet)"; continue; fi

@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <base target="_top">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Environmental Outreach Vehicle Log</title>
@@ -302,8 +301,18 @@
   <div id="toast" class="toast hidden"></div>
 
 <script>
-  // ---------- Boot data from server (sanitized in doGet) ----------
-  var INIT = <?!= initJson ?>;
+  /* ===== Backend link: the Apps Script /exec URL ===== */
+  var SCRIPT_URL = 'PASTE_EXEC_URL_HERE';
+
+  // Deep links: ?mode=dept&vid=XXX (QR codes), ?mode=supportive, ?mode=personal
+  var INIT = (function () {
+    var q = new URLSearchParams(location.search);
+    var mode = String(q.get('mode') || '').toLowerCase();
+    return {
+      mode: ['dept', 'supportive', 'personal'].indexOf(mode) > -1 ? mode : '',
+      vid: String(q.get('vid') || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40)
+    };
+  })();
 
   var DATA = { dept: [], supp: [], pers: [], allowCngCash: true, webAppUrl: '', today: '' };
   var PHOTO_CACHE = {};
@@ -324,10 +333,20 @@
   }
   var AUTH = getAuth();
 
+  // Sends {action, args} to Apps Script as plain text (no CORS preflight) and returns its data.
   function rawRun(fn, args) {
-    return new Promise(function (resolve, reject) {
-      var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e); });
-      r[fn].apply(r, args);
+    return fetch(SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: fn, args: args }),
+      redirect: 'follow',
+      credentials: 'omit'
+    }).catch(function () {
+      throw new Error('Could not reach the server. Check your internet and try again.');
+    }).then(function (res) {
+      return res.json().catch(function () { throw new Error('The server did not respond properly. Please try again.'); });
+    }).then(function (json) {
+      if (!json.ok) throw new Error(json.error || 'Request failed.');
+      return json.data;
     });
   }
   // All data calls send this phone's token first; if the code was changed, show the lock screen again.
@@ -485,11 +504,11 @@
     pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
   }
 
-  function qrUrl(v) { return DATA.webAppUrl ? DATA.webAppUrl + '?mode=dept&vid=' + encodeURIComponent(v.id) : ''; }
+  function qrUrl(v) { return location.origin + location.pathname + '?mode=dept&vid=' + encodeURIComponent(v.id); }
   function showQr(v) {
     var url = qrUrl(v);
     openModal('<div style="text-align:center"><div class="plate">' + esc(v.number) + '</div><div class="meta">' + esc(v.name) + '</div>' +
-      '<div class="qrwrap" id="qrBox"></div><p class="hint" style="word-break:break-all">' + esc(url || 'Deploy the web app to get the QR link.') + '</p>' +
+      '<div class="qrwrap" id="qrBox"></div><p class="hint" style="word-break:break-all">' + esc(url) + '</p>' +
       '<button class="btn noprint" type="button" onclick="window.print()">Print</button></div>');
     if (url && window.QRCode) new QRCode($('qrBox'), { text: url, width: 220, height: 220 });
     else if (url) $('qrBox').textContent = 'QR library could not load — use the link above.';
