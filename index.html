@@ -247,7 +247,10 @@
 
       <form id="persForm" class="card hidden" autocomplete="off">
         <h3>Trip entry</h3>
-        <label>Date <span class="req">*</span></label><input name="tripDate" type="date" required>
+        <div class="row2">
+          <div><label>Driver name <span class="req">*</span></label><input name="driverName" id="persDriver" required></div>
+          <div><label>Date <span class="req">*</span></label><input name="tripDate" type="date" required></div>
+        </div>
         <label>How will you record the KM? <span class="req">*</span></label>
         <div class="kmmode">
           <label><input type="radio" name="kmMode" value="manual" checked> Type the KM numbers</label>
@@ -354,12 +357,13 @@
   var AUTH = getAuth();
 
   // Sends {action, args} to Apps Script as plain text (no CORS preflight) and returns its data.
-  function rawRun(fn, args) {
+  function rawRun(fn, args, opts) {
     return fetch(SCRIPT_URL, {
       method: 'POST',
       body: JSON.stringify({ action: fn, args: args }),
       redirect: 'follow',
-      credentials: 'omit'
+      credentials: 'omit',
+      keepalive: !!(opts && opts.keepalive) // lets a small request finish while WhatsApp opens
     }).catch(function () {
       throw new Error('Could not reach the server. Check your internet and try again.');
     }).then(function (res) {
@@ -586,7 +590,7 @@
       '<label>Project / Note (optional)</label><input id="indNote" placeholder="e.g. Tree planting at Kolar">' +
       '<div id="indBtns"></div><p class="hint" id="indMsg" style="color:#b3261e"></p>');
     function message() {
-      var lines = ['*Fuel Indent Request*', 'Vehicle No: ' + v.number, 'Fuel Type: ' + $('indFuel').value,
+      var lines = ['*Fuel Indent Request – Environmental Outreach*', '', 'Vehicle No: ' + v.number, 'Fuel Type: ' + $('indFuel').value,
         'Litres Required: ' + $('indLitres').value.trim()];
       if ($('indDate').value) lines.push('Needed On: ' + niceDate($('indDate').value));
       if ($('indNote').value.trim()) lines.push('Project / Note: ' + $('indNote').value.trim());
@@ -601,11 +605,18 @@
       var shown = n.length === 12 && n.indexOf('91') === 0 ? n.slice(2, 7) + ' ' + n.slice(7) : '+' + n;
       return '<a class="wa-btn" href="#" data-i="' + i + '" target="_blank" rel="noopener">Send on WhatsApp' + (nums.length > 1 ? ' to ' + esc(shown) : '') + '</a>';
     }).join('');
+    var logged = false;
     $('indBtns').querySelectorAll('a').forEach(function (a) {
       a.addEventListener('click', function (e) {
         if (!(Number($('indLitres').value) > 0)) { e.preventDefault(); $('indMsg').textContent = 'Enter the litres required.'; return; }
         $('indMsg').textContent = '';
         a.href = 'https://wa.me/' + nums[Number(a.getAttribute('data-i'))] + '?text=' + encodeURIComponent(message());
+        if (!logged) { // one record per request, saved quietly in the background (Indent_Requests tab)
+          logged = true;
+          rawRun('logIndentRequest', [AUTH, { kind: v.kind, vid: v.id, fuelType: $('indFuel').value,
+            litres: $('indLitres').value.trim(), neededOn: $('indDate').value, project: $('indNote').value.trim() }], { keepalive: true })
+            .catch(function () { logged = false; });
+        }
       });
     });
   }
@@ -790,7 +801,7 @@
     var v = curPers();
     renderCard($('persCard'), v);
     $('persForm').classList.toggle('hidden', !v);
-    if (v) { $('persStart').value = v.lastEnd === '' ? '' : v.lastEnd; $('persEnd').value = ''; setDate($('persForm')); calcTotal('pers'); }
+    if (v) { $('persStart').value = v.lastEnd === '' ? '' : v.lastEnd; $('persEnd').value = ''; setDate($('persForm')); calcTotal('pers'); $('persDriver').value = v.owner || ''; }
   }
   $('persSelect').addEventListener('change', onPersChange);
   ['persStart', 'persEnd'].forEach(function (id) { $(id).addEventListener('input', function () { calcTotal('pers'); }); });

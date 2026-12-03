@@ -27,7 +27,8 @@ const SH = {
   PERS: 'Personal_Vehicles',
   DEPT_LOG: 'Dept_Log',
   SUPP_LOG: 'Supportive_Log',
-  PERS_LOG: 'Personal_Log'
+  PERS_LOG: 'Personal_Log',
+  INDENT: 'Indent_Requests'
 };
 
 const HEADERS = {
@@ -44,10 +45,11 @@ const HEADERS = {
   Supportive_Log: ['Timestamp', 'Log_ID', 'Vehicle_ID', 'Vehicle_Number', 'Driver_Name', 'Trip_Date',
     'Starting_KM', 'Ending_KM', 'Total_KM', 'Purpose', 'From_Location', 'To_Location',
     'Fuel_Filled', 'Fuel_Type', 'Payment_Mode', 'Indent_No', 'Fuel_Litres', 'Fuel_Amount', 'Remarks', 'Submitted_By'],
-  Personal_Log: ['Timestamp', 'Log_ID', 'Vehicle_ID', 'Vehicle_Number', 'Owner_Name', 'Trip_Date',
-    'Starting_KM', 'Ending_KM', 'Total_KM', 'Purpose', 'From_Location', 'To_Location',
-    'Fuel_Filled', 'Fuel_Amount', 'Fuel_Bill_URL', 'Remarks', 'Submitted_By',
-    'Start_KM_Photo_URL', 'End_KM_Photo_URL', 'KM_Entry']
+  // Order chosen so a trip reads left to right: who, when, why, how the KM was recorded, then KM or photo links.
+  Personal_Log: ['Timestamp', 'Log_ID', 'Trip_Date', 'Vehicle_Number', 'Owner_Name', 'Driver_Name', 'Owner_Phone',
+    'Purpose', 'KM_Entry', 'Starting_KM', 'Ending_KM', 'Total_KM', 'Start_KM_Photo_URL', 'End_KM_Photo_URL',
+    'From_Location', 'To_Location', 'Fuel_Filled', 'Fuel_Amount', 'Fuel_Bill_URL', 'Remarks', 'Vehicle_ID', 'Submitted_By'],
+  Indent_Requests: ['Timestamp', 'Vehicle_Number', 'Fuel_Type', 'Litres', 'Needed_On', 'Project']
 };
 
 const DEFAULT_SETTINGS = [
@@ -141,7 +143,8 @@ const API_ = {
   submitDeptLog: function (a) { return submitDeptLog(a[0], a[1]); },
   submitSupportiveLog: function (a) { return submitSupportiveLog(a[0], a[1]); },
   submitPersonalLog: function (a) { return submitPersonalLog(a[0], a[1]); },
-  updateVehicleFiles: function (a) { return updateVehicleFiles(a[0], a[1], a[2], a[3], a[4]); }
+  updateVehicleFiles: function (a) { return updateVehicleFiles(a[0], a[1], a[2], a[3], a[4]); },
+  logIndentRequest: function (a) { return logIndentRequest(a[0], a[1]); }
 };
 
 function doPost(e) {
@@ -648,7 +651,8 @@ function submitPersonalLog(auth, p) {
 
     const row = {
       Timestamp: now_(), Log_ID: logId_('P'), Vehicle_ID: v.Vehicle_ID, Vehicle_Number: v.Vehicle_Number,
-      Owner_Name: v.Owner_Name, Trip_Date: reqStr_(p.tripDate, 'Date'),
+      Owner_Name: v.Owner_Name, Driver_Name: reqStr_(p.driverName, 'Driver name'), Owner_Phone: optStr_(v.Phone),
+      Trip_Date: reqStr_(p.tripDate, 'Date'),
       Starting_KM: start, Ending_KM: end, Total_KM: mode === 'manual' ? end - start : '',
       Purpose: reqStr_(p.purpose, 'Purpose'), From_Location: optStr_(p.fromLocation), To_Location: optStr_(p.toLocation),
       Fuel_Filled: 'No', Remarks: optStr_(p.remarks), Submitted_By: userEmail_(),
@@ -721,5 +725,26 @@ function updateVehicleFiles(auth, kind, vid, pin, p) {
     }
     updateFields_(KIND_SHEET[kind], v._row, upd);
     return publicVehicle_(kind, findVehicle_(kind, vid));
+  });
+}
+
+// ---------- Indent in Advance: silent record ----------
+/** Saves one row in Indent_Requests when the driver opens WhatsApp. Vehicle number comes from the Sheet. */
+function logIndentRequest(auth, p) {
+  requireAuth_(auth);
+  p = p || {};
+  const v = findVehicle_(p.kind, p.vid);
+  if (!v) throw new Error('Vehicle not found.');
+  const fuel = reqStr_(p.fuelType, 'Fuel type');
+  if (['Petrol', 'Diesel', 'CNG'].indexOf(fuel) === -1) throw new Error('Invalid fuel type.');
+  const litres = reqNum_(p.litres, 'Litres required', 0.01);
+  const needed = optStr_(p.neededOn);
+  if (needed && !/^\d{4}-\d{2}-\d{2}$/.test(needed)) throw new Error('Invalid date.');
+  return withLock_(function () {
+    appendRow_(SH.INDENT, {
+      Timestamp: now_(), Vehicle_Number: v.Vehicle_Number, Fuel_Type: fuel, Litres: litres,
+      Needed_On: needed, Project: optStr_(p.project).slice(0, 300)
+    });
+    return true;
   });
 }
