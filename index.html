@@ -69,6 +69,11 @@
     .kmphoto img { max-width:100%; max-height:180px; border-radius:8px; display:block; margin-top:6px; }
     .kmmsg { font-size:13px; margin-top:4px; }
     .kmmsg.ok { color:var(--g); } .kmmsg.bad { color:var(--bad); } .kmmsg.warnc { color:#8a5a00; }
+    .kmmode { display:flex; gap:8px; flex-wrap:wrap; }
+    .kmmode label { flex:1; min-width:140px; display:flex; align-items:center; gap:8px; margin:0; padding:10px; border:1px solid #c5d3ca; border-radius:9px; font-weight:600; cursor:pointer; }
+    .kmmode input { width:20px; height:20px; }
+    .kmmode label:has(input:checked) { border-color:var(--g); background:var(--g2); }
+    .wa-btn { display:block; width:100%; margin-top:10px; padding:12px; border-radius:10px; background:#25d366; color:#fff; font-weight:700; text-align:center; text-decoration:none; font-size:16px; }
     .qrwrap { display:flex; justify-content:center; margin:12px 0; }
     @media (max-width:480px) { .row2 { grid-template-columns:1fr; } .cat { min-height:130px; } }
     @media print { body * { visibility:hidden; } #modal, #modal * { visibility:visible; } #modal { position:absolute; inset:0; background:#fff; } .modal-close, .noprint { display:none; } }
@@ -144,7 +149,6 @@
               <div><label>Payment mode <span class="req">*</span></label>
                 <select name="paymentMode" id="fleetPay"><option value="Indent">Indent</option><option value="Cash">Cash (CNG only)</option></select></div>
             </div>
-            <div id="fleetIndentWrap"><label>Indent number <span class="req">*</span></label><input name="indentNo" id="fleetIndent"></div>
             <label>Litres (kg for CNG) <span class="req">*</span></label><input name="fuelLitres" id="fleetLitres" type="number" inputmode="decimal" min="0" step="any">
             <p class="hint" id="fleetFuelRule">Department fuel must be filled on Indent.</p>
           </div>
@@ -206,7 +210,6 @@
               <div><label>Fuel type <span class="req">*</span></label><select name="fuelType"><option>Petrol</option><option>Diesel</option><option>CNG</option></select></div>
               <div><label>Payment mode</label><input value="Indent" disabled></div>
             </div>
-            <label>Indent number <span class="req">*</span></label><input name="indentNo" id="suppIndent">
             <label>Litres (kg for CNG) <span class="req">*</span></label><input name="fuelLitres" id="suppLitres" type="number" inputmode="decimal" min="0" step="any">
             <p class="hint">Fuel for department work must be on Indent only.</p>
           </div>
@@ -245,21 +248,30 @@
       <form id="persForm" class="card hidden" autocomplete="off">
         <h3>Trip entry</h3>
         <label>Date <span class="req">*</span></label><input name="tripDate" type="date" required>
-        <div class="row2">
-          <div><label>Starting KM <span class="req">*</span></label><input name="startingKm" id="persStart" type="number" inputmode="numeric" min="0" step="any" required></div>
-          <div><label>Ending KM <span class="req">*</span></label><input name="endingKm" id="persEnd" type="number" inputmode="numeric" min="0" step="any" required></div>
+        <label>How will you record the KM? <span class="req">*</span></label>
+        <div class="kmmode">
+          <label><input type="radio" name="kmMode" value="manual" checked> Type the KM numbers</label>
+          <label><input type="radio" name="kmMode" value="photos"> Upload KM photos</label>
         </div>
-        <div id="persTotal" class="total">Total KM: —</div>
-        <div class="row2">
-          <div class="kmphoto"><label>Starting KM photo <span class="req">*</span></label>
-            <input type="file" id="persStartPhoto" accept="image/*" capture="environment" required>
-            <div class="kmmsg" id="persStartPhotoMsg"></div><img id="persStartPhotoPrev" class="hidden" alt="Starting KM photo"></div>
-          <div class="kmphoto"><label>Ending KM photo <span class="req">*</span></label>
-            <input type="file" id="persEndPhoto" accept="image/*" capture="environment" required>
-            <div class="kmmsg" id="persEndPhotoMsg"></div><img id="persEndPhotoPrev" class="hidden" alt="Ending KM photo"></div>
+        <div id="persManualBox">
+          <div class="row2">
+            <div><label>Starting KM <span class="req">*</span></label><input name="startingKm" id="persStart" type="number" inputmode="numeric" min="0" step="any"></div>
+            <div><label>Ending KM <span class="req">*</span></label><input name="endingKm" id="persEnd" type="number" inputmode="numeric" min="0" step="any"></div>
+          </div>
+          <div id="persTotal" class="total">Total KM: —</div>
         </div>
-        <p class="hint">Take each photo close to the odometer, in good light, so the full KM reading is sharp. Type the KM numbers above yourself; they are not read from the photos.</p>
-        <label class="check"><input type="checkbox" id="persKmOk"> Both KM readings are clear and match the numbers I typed</label>
+        <div id="persPhotoBox" class="hidden">
+          <div class="row2">
+            <div class="kmphoto"><label>Starting KM photo <span class="req">*</span></label>
+              <input type="file" id="persStartPhoto" accept="image/*" capture="environment">
+              <div class="kmmsg" id="persStartPhotoMsg"></div><img id="persStartPhotoPrev" class="hidden" alt="Starting KM photo"></div>
+            <div class="kmphoto"><label>Ending KM photo <span class="req">*</span></label>
+              <input type="file" id="persEndPhoto" accept="image/*" capture="environment">
+              <div class="kmmsg" id="persEndPhotoMsg"></div><img id="persEndPhotoPrev" class="hidden" alt="Ending KM photo"></div>
+          </div>
+          <p class="hint">Take each photo close to the odometer, in good light, so the full KM reading is sharp. The office reads the KM from the photos.</p>
+        </div>
+        <label class="check"><input type="checkbox" id="persKmOk"> <span id="persKmOkText">I have checked that the Starting and Ending KM I typed are correct</span></label>
         <label>Purpose <span class="req">*</span></label><textarea name="purpose" required></textarea>
         <div class="row2">
           <div><label>From location</label><input name="fromLocation"></div>
@@ -487,11 +499,13 @@
       '<div class="vc-actions">' +
         '<button type="button" class="btn ghost small" data-act="docs">📄 Documents</button>' +
         '<button type="button" class="btn ghost small" data-act="edit">✏️ Edit photo / documents</button>' +
+        '<button type="button" class="btn ghost small" data-act="indent">⛽ Indent in Advance</button>' +
         (v.kind === 'dept' ? '<button type="button" class="btn ghost small" data-act="qr">▦ QR code</button>' : '') +
       '</div></div>';
     el.classList.remove('hidden');
     el.querySelector('[data-act=docs]').onclick = function () { openDocs(v); };
     el.querySelector('[data-act=edit]').onclick = function () { openEdit(v, el); };
+    el.querySelector('[data-act=indent]').onclick = function () { openIndent(v); };
     var q = el.querySelector('[data-act=qr]'); if (q) q.onclick = function () { showQr(v); };
     if (v.hasPhoto) loadPhoto(el, v);
   }
@@ -542,6 +556,58 @@
     }
     $('docGo').onclick = go;
     pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+  }
+
+  // Indent in Advance: builds a WhatsApp message to the coordinator(s) in Settings > Coordinator_WhatsApp.
+  function fuelOf(v) {
+    var f = String(v.fuel || '');
+    if (/^CNG$/i.test(f)) return 'CNG';
+    if (/diesel/i.test(f)) return 'Diesel';
+    if (/petrol/i.test(f)) return 'Petrol';
+    return '';
+  }
+  function tomorrow() {
+    var d = new Date(); d.setDate(d.getDate() + 1);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function niceDate(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return iso;
+    return m[3] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1];
+  }
+  function openIndent(v) {
+    var nums = DATA.coordinators || [], f = fuelOf(v);
+    openModal('<h3>⛽ Indent in Advance</h3>' +
+      '<p class="hint">Request fuel for the next day\'s plan. This opens WhatsApp with the message ready; nothing is saved here.</p>' +
+      '<label>Vehicle number</label><input value="' + esc(v.number) + '" disabled>' +
+      '<label>Fuel type <span class="req">*</span></label><select id="indFuel">' +
+        ['Petrol', 'Diesel', 'CNG'].map(function (x) { return '<option' + (x === f ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' +
+      '<div class="row2"><div><label>Litres required <span class="req">*</span></label><input id="indLitres" type="number" inputmode="decimal" min="0" step="any"></div>' +
+      '<div><label>Needed on</label><input id="indDate" type="date" value="' + tomorrow() + '"></div></div>' +
+      '<label>Project / Note (optional)</label><input id="indNote" placeholder="e.g. Tree planting at Kolar">' +
+      '<div id="indBtns"></div><p class="hint" id="indMsg" style="color:#b3261e"></p>');
+    function message() {
+      var lines = ['*Fuel Indent Request*', 'Vehicle No: ' + v.number, 'Fuel Type: ' + $('indFuel').value,
+        'Litres Required: ' + $('indLitres').value.trim()];
+      if ($('indDate').value) lines.push('Needed On: ' + niceDate($('indDate').value));
+      if ($('indNote').value.trim()) lines.push('Project / Note: ' + $('indNote').value.trim());
+      return lines.join('\n');
+    }
+    if (!nums.length) {
+      $('indMsg').textContent = 'Coordinator WhatsApp number is not set yet (Settings tab, Coordinator_WhatsApp). Ask the admin.';
+      return;
+    }
+    $('indLitres').addEventListener('input', function () { $('indMsg').textContent = ''; });
+    $('indBtns').innerHTML = nums.map(function (n, i) {
+      var shown = n.length === 12 && n.indexOf('91') === 0 ? n.slice(2, 7) + ' ' + n.slice(7) : '+' + n;
+      return '<a class="wa-btn" href="#" data-i="' + i + '" target="_blank" rel="noopener">Send on WhatsApp' + (nums.length > 1 ? ' to ' + esc(shown) : '') + '</a>';
+    }).join('');
+    $('indBtns').querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        if (!(Number($('indLitres').value) > 0)) { e.preventDefault(); $('indMsg').textContent = 'Enter the litres required.'; return; }
+        $('indMsg').textContent = '';
+        a.href = 'https://wa.me/' + nums[Number(a.getAttribute('data-i'))] + '?text=' + encodeURIComponent(message());
+      });
+    });
   }
 
   function openEdit(v, cardEl) {
@@ -626,8 +692,6 @@
     cashOpt.disabled = !cashOk; cashOpt.hidden = !cashOk;
     if (!cashOk) $('fleetPay').value = 'Indent';
     var cash = $('fleetPay').value === 'Cash';
-    $('fleetIndentWrap').classList.toggle('hidden', cash);
-    $('fleetIndent').required = on && !cash;
     $('fleetLitres').required = on;
     $('fleetFuelRule').textContent = DATA.allowCngCash ? 'Department fuel must be filled on Indent. Cash is allowed only for CNG.' : 'Department fuel must be filled on Indent.';
     // default fuel type to vehicle's fuel
@@ -696,7 +760,7 @@
   }
   $('suppSelect').addEventListener('change', onSuppChange);
   ['suppStart', 'suppEnd'].forEach(function (id) { $(id).addEventListener('input', function () { calcTotal('supp'); }); });
-  $('suppFuel').addEventListener('change', function () { var on = this.checked; $('suppFuelBox').classList.toggle('hidden', !on); $('suppIndent').required = on; $('suppLitres').required = on; });
+  $('suppFuel').addEventListener('change', function () { var on = this.checked; $('suppFuelBox').classList.toggle('hidden', !on); $('suppLitres').required = on; });
 
   $('suppForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -752,17 +816,34 @@
       KM_CHECK[id] = null; $(id + 'Msg').textContent = ''; $(id + 'Prev').classList.add('hidden');
     });
   }
+  function kmMode() { var r = document.querySelector('input[name=kmMode]:checked'); return r ? r.value : 'manual'; }
+  function updateKmMode() {
+    var photos = kmMode() === 'photos';
+    $('persManualBox').classList.toggle('hidden', photos);
+    $('persPhotoBox').classList.toggle('hidden', !photos);
+    $('persKmOk').checked = false;
+    $('persKmOkText').textContent = photos
+      ? 'Both KM readings are clearly readable in the photos'
+      : 'I have checked that the Starting and Ending KM I typed are correct';
+  }
+  document.querySelectorAll('input[name=kmMode]').forEach(function (r) { r.addEventListener('change', updateKmMode); });
 
   $('persForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var form = this, v = curPers(); if (!v) return;
-    var t = calcTotal('pers'); if (!(t > 0)) { toast('Ending KM must be greater than Starting KM.', true); return; }
     var p = formValues(form); p.vid = v.id;
-    var ks = KM_CHECK.persStartPhoto, ke = KM_CHECK.persEndPhoto;
-    if (!$('persStartPhoto').files.length || !$('persEndPhoto').files.length) { toast('Add both the Starting KM and Ending KM photos.', true); return; }
-    if (!ks || !ke) { toast('Please wait, checking the photos…', true); return; }
-    if (!ks.ok || !ke.ok) { toast('Please retake the KM photo marked in red.', true); return; }
-    if (!$('persKmOk').checked) { toast('Please confirm both KM readings are clear and match the numbers.', true); return; }
+    var photos = kmMode() === 'photos'; p.kmMode = photos ? 'photos' : 'manual';
+    if (photos) {
+      var ks = KM_CHECK.persStartPhoto, ke = KM_CHECK.persEndPhoto;
+      if (!$('persStartPhoto').files.length || !$('persEndPhoto').files.length) { toast('Add both the Starting KM and Ending KM photos.', true); return; }
+      if (!ks || !ke) { toast('Please wait, checking the photos…', true); return; }
+      if (!ks.ok || !ke.ok) { toast('Please retake the KM photo marked in red.', true); return; }
+      delete p.startingKm; delete p.endingKm;
+    } else {
+      if ($('persStart').value === '' || $('persEnd').value === '') { toast('Enter both Starting KM and Ending KM.', true); return; }
+      var t = calcTotal('pers'); if (!(t > 0)) { toast('Ending KM must be greater than Starting KM.', true); return; }
+    }
+    if (!$('persKmOk').checked) { toast(photos ? 'Please confirm both KM readings are clearly readable in the photos.' : 'Please confirm the KM numbers you typed are correct.', true); return; }
     if (p.fuelFilled) {
       if (!(Number(p.fuelAmount) > 0)) { toast('Enter the total fuel amount (₹).', true); return; }
       if (!$('persBill').files.length) { toast('Please attach a photo of the fuel bill.', true); return; }
@@ -770,15 +851,16 @@
     busy(form, true);
     var kmOpts = { maxDim: 2000, quality: 0.88 };
     Promise.all([
-      readInputFiles($('persStartPhoto'), kmOpts), readInputFiles($('persEndPhoto'), kmOpts),
+      photos ? readInputFiles($('persStartPhoto'), kmOpts) : Promise.resolve([]),
+      photos ? readInputFiles($('persEndPhoto'), kmOpts) : Promise.resolve([]),
       p.fuelFilled ? readInputFiles($('persBill')) : Promise.resolve([])
     ]).then(function (f) {
         p.startPhoto = f[0][0] || null; p.endPhoto = f[1][0] || null; p.fuelBill = f[2][0] || null;
         return run('submitPersonalLog', p);
       })
       .then(function (r) {
-        v.lastEnd = r.lastEnd; var hadFuel = p.fuelFilled; form.reset(); resetKmPhotos(); $('persFuelBox').classList.add('hidden'); onPersChange();
-        toast('✅ Trip saved — ' + r.totalKm + ' km.' + (hadFuel ? ' Remember to submit the physical fuel bill.' : ''));
+        v.lastEnd = r.lastEnd; var hadFuel = p.fuelFilled; form.reset(); resetKmPhotos(); updateKmMode(); $('persFuelBox').classList.add('hidden'); onPersChange();
+        toast('✅ Trip saved' + (r.mode === 'photos' ? ' with KM photos.' : ' — ' + r.totalKm + ' km.') + (hadFuel ? ' Remember to submit the physical fuel bill.' : ''));
       }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
   });
 

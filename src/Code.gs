@@ -47,12 +47,13 @@ const HEADERS = {
   Personal_Log: ['Timestamp', 'Log_ID', 'Vehicle_ID', 'Vehicle_Number', 'Owner_Name', 'Trip_Date',
     'Starting_KM', 'Ending_KM', 'Total_KM', 'Purpose', 'From_Location', 'To_Location',
     'Fuel_Filled', 'Fuel_Amount', 'Fuel_Bill_URL', 'Remarks', 'Submitted_By',
-    'Start_KM_Photo_URL', 'End_KM_Photo_URL']
+    'Start_KM_Photo_URL', 'End_KM_Photo_URL', 'KM_Entry']
 };
 
 const DEFAULT_SETTINGS = [
   ['ADMIN_PIN', '2026', 'PIN required to add Core Department Vehicles'],
-  ['ALLOW_CNG_CASH', 'TRUE', 'TRUE = Department Fleet may pay Cash for CNG only; FALSE = Indent only']
+  ['ALLOW_CNG_CASH', 'TRUE', 'TRUE = Department Fleet may pay Cash for CNG only; FALSE = Indent only'],
+  ['Coordinator_WhatsApp', '91XXXXXXXXXX', 'WhatsApp number(s) for Indent in Advance, e.g. 9876543210; separate several with commas']
 ];
 
 // Upload folders: chosen by the owner, kept in Script Properties. The code never creates folders.
@@ -379,6 +380,16 @@ function fileIdFromUrl_(u) {
 
 // ====== PUBLIC API (called from Index.html via google.script.run) ======
 
+/** Settings Coordinator_WhatsApp -> list of numbers for wa.me (India +91 added to 10-digit numbers). */
+function whatsappNumbers_(value) {
+  return String(value || '').split(/[,;\n\/]+/).map(function (s) {
+    let d = s.replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
+    if (d.length === 10) d = '91' + d;
+    return d;
+  }).filter(function (d) { return d.length >= 11 && d.length <= 15; });
+}
+
 function getAppData(auth) {
   requireAuth_(auth);
   ensureAll_();
@@ -393,6 +404,7 @@ function getAppData(auth) {
     supp: supp,
     pers: pers,
     allowCngCash: truthy_(s.ALLOW_CNG_CASH),
+    coordinators: whatsappNumbers_(s.Coordinator_WhatsApp),
     webAppUrl: HOSTED_URL,
     today: Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd')
   };
@@ -554,7 +566,7 @@ function deptFuel_(p, allowCngCash) {
     Fuel_Litres: reqNum_(p.fuelLitres, 'Fuel litres', 0.01)
   };
   if (mode === 'Indent') {
-    out.Indent_No = reqStr_(p.indentNo, 'Indent number');
+    if (optStr_(p.indentNo)) out.Indent_No = optStr_(p.indentNo); // no longer asked on the form; kept for older pages
   } else if (mode === 'Cash') {
     if (!(allowCngCash && type === 'CNG')) {
       throw new Error('Department fuel must be filled on Indent. Cash is allowed only for CNG.');
@@ -625,32 +637,44 @@ function submitPersonalLog(auth, p) {
     const v = findVehicle_('pers', p.vid);
     if (!v) throw new Error('Personal vehicle not found.');
     if (String(v.Status || 'Running') !== 'Running') throw new Error('This vehicle is Inactive. Mark it Running first.');
-    const start = reqNum_(p.startingKm, 'Starting KM', 0);
-    const end = reqNum_(p.endingKm, 'Ending KM', 0);
-    if (end <= start) throw new Error('Ending KM must be greater than Starting KM.');
+    // KM: either typed (Starting + Ending KM) OR two clear odometer photos (numbers then left blank).
+    const mode = p.kmMode === 'photos' ? 'photos' : 'manual';
+    let start = '', end = '';
+    if (mode === 'manual') {
+      start = reqNum_(p.startingKm, 'Starting KM', 0);
+      end = reqNum_(p.endingKm, 'Ending KM', 0);
+      if (end <= start) throw new Error('Ending KM must be greater than Starting KM.');
+    }
 
     const row = {
       Timestamp: now_(), Log_ID: logId_('P'), Vehicle_ID: v.Vehicle_ID, Vehicle_Number: v.Vehicle_Number,
       Owner_Name: v.Owner_Name, Trip_Date: reqStr_(p.tripDate, 'Date'),
-      Starting_KM: start, Ending_KM: end, Total_KM: end - start,
+      Starting_KM: start, Ending_KM: end, Total_KM: mode === 'manual' ? end - start : '',
       Purpose: reqStr_(p.purpose, 'Purpose'), From_Location: optStr_(p.fromLocation), To_Location: optStr_(p.toLocation),
-      Fuel_Filled: 'No', Remarks: optStr_(p.remarks), Submitted_By: userEmail_()
+      Fuel_Filled: 'No', Remarks: optStr_(p.remarks), Submitted_By: userEmail_(),
+      KM_Entry: mode === 'manual' ? 'Typed KM' : 'KM photos'
     };
     // Check everything before saving any file, so a rejected trip leaves nothing in Drive.
-    reqImage_(p.startPhoto, 'Starting KM photo');
-    reqImage_(p.endPhoto, 'Ending KM photo');
+    if (mode === 'photos') {
+      reqImage_(p.startPhoto, 'Starting KM photo');
+      reqImage_(p.endPhoto, 'Ending KM photo');
+    }
     const fuel = truthy_(p.fuelFilled);
     if (fuel) {
       row.Fuel_Filled = 'Yes';
       row.Fuel_Amount = reqNum_(p.fuelAmount, 'Fuel amount (₹)', 1);
       reqImage_(p.fuelBill, 'Fuel bill photo');
     }
-    row.Start_KM_Photo_URL = saveFile_(p.startPhoto, 'odometer', v.Vehicle_ID + '_START');
-    row.End_KM_Photo_URL = saveFile_(p.endPhoto, 'odometer', v.Vehicle_ID + '_END');
+    if (mode === 'photos') {
+      row.Start_KM_Photo_URL = saveFile_(p.startPhoto, 'odometer', v.Vehicle_ID + '_START');
+      row.End_KM_Photo_URL = saveFile_(p.endPhoto, 'odometer', v.Vehicle_ID + '_END');
+    }
     if (fuel) row.Fuel_Bill_URL = saveFile_(p.fuelBill, 'bill', v.Vehicle_ID);
     appendRow_(SH.PERS_LOG, row);
-    updateFields_(SH.PERS, v._row, { Last_Ending_KM: end, Last_Updated: now_() });
-    return { logId: row.Log_ID, totalKm: end - start, lastEnd: end };
+    const upd = { Last_Updated: now_() };
+    if (mode === 'manual') upd.Last_Ending_KM = end;
+    updateFields_(SH.PERS, v._row, upd);
+    return { logId: row.Log_ID, mode: mode, totalKm: row.Total_KM, lastEnd: mode === 'manual' ? end : v.Last_Ending_KM };
   });
 }
 
