@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Environmental Outreach Vehicle Log</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root { --g:#1f7a43; --g2:#e3f1e6; --ink:#1c2a22; --muted:#5f6f66; --line:#d6e2da; --bad:#b3261e; --bg:#f5f8f6; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
+    .topbar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; background:var(--g); color:#fff; padding:12px 14px; }
+    .topbar h1 { font-size:17px; margin:0; font-weight:600; }
+    .back { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:8px; padding:7px 11px; font-size:15px; cursor:pointer; }
+    main { max-width:760px; margin:0 auto; padding:14px; }
+    .hidden { display:none !important; }
+    .lead { color:var(--muted); text-align:center; margin:18px 0 12px; }
+    .cat-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .cat { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; min-height:150px; font-size:44px;
+           background:#fff; border:2px solid var(--line); border-radius:16px; cursor:pointer; color:var(--ink); }
+    .cat span { font-size:17px; font-weight:600; }
+    .cat:hover, .cat:focus { border-color:var(--g); outline:none; }
+    .tabs { display:flex; gap:6px; margin-bottom:12px; background:#fff; padding:5px; border-radius:12px; border:1px solid var(--line); }
+    .tab { flex:1; padding:10px; border:0; background:transparent; border-radius:9px; font-size:15px; font-weight:600; color:var(--muted); cursor:pointer; }
+    .tab.active { background:var(--g); color:#fff; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+    .card h3 { margin:0 0 10px; font-size:16px; }
+    label { display:block; font-size:14px; font-weight:600; margin:10px 0 4px; }
+    label .req { color:var(--bad); }
+    input, select, textarea { width:100%; padding:10px; font-size:16px; border:1px solid #c5d3ca; border-radius:9px; background:#fff; font-family:inherit; }
+    input:disabled, select:disabled { background:#eef3ef; color:#333; }
+    textarea { min-height:60px; }
+    .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .btn { display:inline-block; padding:11px 16px; border-radius:10px; border:0; background:var(--g); color:#fff; font-size:16px; font-weight:600; cursor:pointer; }
+    .btn.full { width:100%; margin-top:14px; }
+    .btn.ghost { background:var(--g2); color:var(--g); }
+    .btn.small { padding:7px 11px; font-size:14px; }
+    .btn:disabled { opacity:.55; cursor:wait; }
+    .check { display:flex; align-items:center; gap:9px; font-weight:600; margin-top:14px; }
+    .check input { width:22px; height:22px; }
+    .subbox { background:#f3f8f4; border-radius:10px; padding:4px 12px 12px; margin-top:8px; }
+    .hint { font-size:13px; color:var(--muted); margin:6px 0 0; }
+    .warn { font-size:14px; background:#fff4d6; border:1px solid #f0d27a; border-radius:9px; padding:9px 11px; margin-top:10px; }
+    .total { margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--g2); font-weight:700; }
+    .total.bad { background:#fde7e5; color:var(--bad); }
+    .note { font-size:13px; color:var(--g); font-weight:600; margin-top:6px; }
+    .vcard { display:flex; gap:12px; margin-top:12px; align-items:flex-start; }
+    .vc-photo { width:120px; min-width:120px; height:90px; border-radius:10px; background:#eef3ef; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:12px; color:var(--muted); text-align:center; }
+    .vc-photo img { width:100%; height:100%; object-fit:cover; cursor:zoom-in; }
+    .plate { display:inline-block; font-size:20px; font-weight:800; letter-spacing:1px; background:#fffbe6; border:2px solid #222; border-radius:6px; padding:2px 8px; }
+    .meta { font-size:14px; color:var(--muted); margin-top:4px; }
+    .vc-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    details.card > summary { cursor:pointer; font-weight:700; list-style:none; }
+    details.card > summary::-webkit-details-marker { display:none; }
+    .vlist .item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); }
+    .badge { font-size:12px; font-weight:700; padding:3px 8px; border-radius:20px; }
+    .badge.run { background:#d9f2e1; color:#1f7a43; } .badge.off { background:#eee; color:#666; }
+    .banner { max-width:760px; margin:12px auto 0; padding:11px 14px; border-radius:10px; background:#fde7e5; color:var(--bad); font-size:14px; }
+    .banner button { margin-left:8px; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:20; padding:14px; }
+    .modal-box { background:#fff; border-radius:14px; max-width:620px; width:100%; max-height:90vh; overflow:auto; padding:16px; position:relative; }
+    .modal-close { position:absolute; right:10px; top:8px; border:0; background:none; font-size:26px; cursor:pointer; }
+    .modal-box img.full { width:100%; border-radius:10px; }
+    .doc { border:1px solid var(--line); border-radius:10px; padding:10px; margin-top:10px; }
+    .doc img { max-width:100%; border-radius:8px; margin-top:6px; }
+    .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#1c2a22; color:#fff; padding:12px 18px; border-radius:10px; z-index:30; max-width:90%; font-size:15px; }
+    .toast.err { background:var(--bad); }
+    .qrwrap { display:flex; justify-content:center; margin:12px 0; }
+    @media (max-width:480px) { .row2 { grid-template-columns:1fr; } .cat { min-height:130px; } }
+    @media print { body * { visibility:hidden; } #modal, #modal * { visibility:visible; } #modal { position:absolute; inset:0; background:#fff; } .modal-close, .noprint { display:none; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <button id="backBtn" class="back hidden" data-go="home" type="button">← Back</button>
+    <h1>Environmental Outreach Vehicle Log</h1>
+  </header>
+  <div id="banner" class="banner hidden"></div>
+
+  <main>
+    <!-- ================= HOME ================= -->
+    <section id="view-home" class="view">
+      <p class="lead">Choose a vehicle category</p>
+      <div class="cat-grid">
+        <button class="cat" data-go="dept" type="button">🚙<span>Department Vehicle</span></button>
+        <button class="cat" data-go="personal" type="button">🛵<span>Personal Vehicle</span></button>
+      </div>
+    </section>
+
+    <!-- ================= DEPARTMENT ================= -->
+    <section id="view-dept" class="view hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="fleet" type="button">Department Fleet</button>
+        <button class="tab" data-tab="supp" type="button">Supportive Vehicles</button>
+      </div>
+
+      <!-- ----- Department Fleet ----- -->
+      <div id="tab-fleet" class="tabpane">
+        <div class="card">
+          <label for="fleetSelect">Vehicle</label>
+          <select id="fleetSelect"><option value="">Loading vehicles…</option></select>
+          <div id="fleetLock" class="note hidden">🔒 Vehicle selected from QR code</div>
+          <div id="fleetCard" class="vcard hidden"></div>
+        </div>
+
+        <form id="fleetForm" class="card hidden" autocomplete="off">
+          <h3>Trip entry</h3>
+          <div class="row2">
+            <div><label>Driver name <span class="req">*</span></label><input name="driverName" required></div>
+            <div><label>Date <span class="req">*</span></label><input name="tripDate" type="date" required></div>
+          </div>
+          <div class="row2">
+            <div><label>Starting KM (odometer)</label><input id="fleetStart" disabled></div>
+            <div><label>Ending KM <span class="req">*</span></label><input name="endingKm" id="fleetEnd" type="number" inputmode="numeric" min="0" step="any" required></div>
+          </div>
+          <div id="fleetTotal" class="total">Total KM: —</div>
+          <label>Purpose <span class="req">*</span></label><textarea name="purpose" required></textarea>
+          <div class="row2">
+            <div><label>From location</label><input name="fromLocation"></div>
+            <div><label>To location</label><input name="toLocation"></div>
+          </div>
+
+          <label class="check"><input type="checkbox" name="fuelFilled" id="fleetFuel"> Fuel filled on this trip</label>
+          <div id="fleetFuelBox" class="subbox hidden">
+            <div class="row2">
+              <div><label>Fuel type <span class="req">*</span></label>
+                <select name="fuelType" id="fleetFuelType"><option>Petrol</option><option>Diesel</option><option>CNG</option></select></div>
+              <div><label>Payment mode <span class="req">*</span></label>
+                <select name="paymentMode" id="fleetPay"><option value="Indent">Indent</option><option value="Cash">Cash (CNG only)</option></select></div>
+            </div>
+            <div id="fleetIndentWrap"><label>Indent number <span class="req">*</span></label><input name="indentNo" id="fleetIndent"></div>
+            <div class="row2">
+              <div><label>Litres / kg</label><input name="fuelLitres" type="number" inputmode="decimal" min="0" step="any"></div>
+              <div><label>Amount (₹)<span id="fleetAmtReq" class="req hidden"> *</span></label><input name="fuelAmount" id="fleetAmt" type="number" inputmode="decimal" min="0" step="any"></div>
+            </div>
+            <p class="hint" id="fleetFuelRule">Department fuel must be filled on Indent.</p>
+          </div>
+
+          <label>Remarks</label><input name="remarks">
+          <button class="btn full" type="submit">Submit trip</button>
+        </form>
+
+        <details class="card" id="addDeptBox">
+          <summary>➕ Add Core Department Vehicle (Admin)</summary>
+          <div id="adminGate">
+            <label>Admin PIN</label>
+            <div class="row2"><input id="adminPin" type="password" inputmode="numeric"><button class="btn" id="adminUnlock" type="button">Unlock</button></div>
+          </div>
+          <form id="addDeptForm" class="hidden" autocomplete="off">
+            <div class="row2">
+              <div><label>Vehicle number <span class="req">*</span></label><input name="vehicleNumber" required placeholder="TN 37 AB 1234"></div>
+              <div><label>Name / model</label><input name="vehicleName" placeholder="Bolero, Tata Ace…"></div>
+            </div>
+            <div class="row2">
+              <div><label>Vehicle type</label><select name="vehicleType"><option>Car</option><option>Jeep</option><option>Van</option><option>Pickup / Truck</option><option>Bus</option><option>Tractor</option><option>Two-Wheeler</option><option>Other</option></select></div>
+              <div><label>Fuel type <span class="req">*</span></label><select name="fuelType"><option>Diesel</option><option>Petrol</option><option>CNG</option><option>Petrol + CNG</option><option>Electric</option></select></div>
+            </div>
+            <label>Current odometer (KM) <span class="req">*</span></label><input name="odometer" type="number" inputmode="numeric" min="0" step="any" required>
+            <label>Vehicle photo (optional)</label><input type="file" name="photo" accept="image/*">
+            <label>Documents (optional — RC, insurance, PUC…)</label><input type="file" name="documents" accept="image/*,application/pdf" multiple>
+            <button class="btn full" type="submit">Add department vehicle</button>
+          </form>
+        </details>
+      </div>
+
+      <!-- ----- Supportive Vehicles ----- -->
+      <div id="tab-supp" class="tabpane hidden">
+        <div class="card">
+          <label for="suppSelect">Supportive vehicle</label>
+          <select id="suppSelect"><option value="">Loading vehicles…</option></select>
+          <div id="suppCard" class="vcard hidden"></div>
+        </div>
+
+        <form id="suppForm" class="card hidden" autocomplete="off">
+          <h3>Trip entry</h3>
+          <div class="row2">
+            <div><label>Driver name <span class="req">*</span></label><input name="driverName" required></div>
+            <div><label>Date <span class="req">*</span></label><input name="tripDate" type="date" required></div>
+          </div>
+          <div class="row2">
+            <div><label>Starting KM <span class="req">*</span></label><input name="startingKm" id="suppStart" type="number" inputmode="numeric" min="0" step="any" required></div>
+            <div><label>Ending KM <span class="req">*</span></label><input name="endingKm" id="suppEnd" type="number" inputmode="numeric" min="0" step="any" required></div>
+          </div>
+          <div id="suppTotal" class="total">Total KM: —</div>
+          <label>Purpose <span class="req">*</span></label><textarea name="purpose" required></textarea>
+          <div class="row2">
+            <div><label>From location</label><input name="fromLocation"></div>
+            <div><label>To location</label><input name="toLocation"></div>
+          </div>
+          <label class="check"><input type="checkbox" name="fuelFilled" id="suppFuel"> Fuel filled on this trip</label>
+          <div id="suppFuelBox" class="subbox hidden">
+            <div class="row2">
+              <div><label>Fuel type <span class="req">*</span></label><select name="fuelType"><option>Petrol</option><option>Diesel</option><option>CNG</option></select></div>
+              <div><label>Payment mode</label><input value="Indent" disabled></div>
+            </div>
+            <label>Indent number <span class="req">*</span></label><input name="indentNo" id="suppIndent">
+            <div class="row2">
+              <div><label>Litres / kg</label><input name="fuelLitres" type="number" inputmode="decimal" min="0" step="any"></div>
+              <div><label>Amount (₹)</label><input name="fuelAmount" type="number" inputmode="decimal" min="0" step="any"></div>
+            </div>
+            <p class="hint">Fuel for department work must be on Indent only.</p>
+          </div>
+          <label>Remarks</label><input name="remarks">
+          <button class="btn full" type="submit">Submit trip</button>
+        </form>
+
+        <details class="card">
+          <summary>➕ Add Supportive Vehicle</summary>
+          <form id="addSuppForm" autocomplete="off">
+            <div class="row2">
+              <div><label>Vehicle number <span class="req">*</span></label><input name="vehicleNumber" required></div>
+              <div><label>Name / model</label><input name="vehicleName"></div>
+            </div>
+            <div class="row2">
+              <div><label>Owner / provider</label><input name="ownerName"></div>
+              <div><label>Fuel type <span class="req">*</span></label><select name="fuelType"><option>Diesel</option><option>Petrol</option><option>CNG</option><option>Electric</option></select></div>
+            </div>
+            <label>Current odometer (KM, optional)</label><input name="odometer" type="number" inputmode="numeric" min="0" step="any">
+            <label>Vehicle photo (optional)</label><input type="file" name="photo" accept="image/*">
+            <label>Documents (optional)</label><input type="file" name="documents" accept="image/*,application/pdf" multiple>
+            <button class="btn full" type="submit">Add supportive vehicle</button>
+          </form>
+        </details>
+      </div>
+    </section>
+
+    <!-- ================= PERSONAL ================= -->
+    <section id="view-personal" class="view hidden">
+      <div class="card">
+        <label for="persSelect">Your vehicle (Running vehicles only)</label>
+        <select id="persSelect"><option value="">Loading vehicles…</option></select>
+        <div id="persCard" class="vcard hidden"></div>
+      </div>
+
+      <form id="persForm" class="card hidden" autocomplete="off">
+        <h3>Trip entry</h3>
+        <label>Date <span class="req">*</span></label><input name="tripDate" type="date" required>
+        <div class="row2">
+          <div><label>Starting KM <span class="req">*</span></label><input name="startingKm" id="persStart" type="number" inputmode="numeric" min="0" step="any" required></div>
+          <div><label>Ending KM <span class="req">*</span></label><input name="endingKm" id="persEnd" type="number" inputmode="numeric" min="0" step="any" required></div>
+        </div>
+        <div id="persTotal" class="total">Total KM: —</div>
+        <label>Purpose <span class="req">*</span></label><textarea name="purpose" required></textarea>
+        <div class="row2">
+          <div><label>From location</label><input name="fromLocation"></div>
+          <div><label>To location</label><input name="toLocation"></div>
+        </div>
+        <label class="check"><input type="checkbox" name="fuelFilled" id="persFuel"> Fuel filled on this trip</label>
+        <div id="persFuelBox" class="subbox hidden">
+          <label>Total amount (₹) <span class="req">*</span></label><input name="fuelAmount" id="persAmt" type="number" inputmode="decimal" min="1" step="any">
+          <label>Fuel bill photo <span class="req">*</span></label><input type="file" name="fuelBill" id="persBill" accept="image/*" capture="environment">
+          <div class="warn">📌 Please also submit the <b>physical fuel bill</b> to the office for reimbursement.</div>
+        </div>
+        <label>Remarks</label><input name="remarks">
+        <button class="btn full" type="submit">Submit trip</button>
+      </form>
+
+      <details class="card" id="persManage">
+        <summary>⚙️ Manage vehicles (Running / Inactive)</summary>
+        <input id="persSearch" placeholder="Search number or owner…" style="margin-top:10px">
+        <div id="persList" class="vlist"></div>
+      </details>
+
+      <details class="card">
+        <summary>➕ Add Personal Vehicle</summary>
+        <form id="addPersForm" autocomplete="off">
+          <div class="row2">
+            <div><label>Vehicle number <span class="req">*</span></label><input name="vehicleNumber" id="persNewNum" required placeholder="TN 37 AB 1234"></div>
+            <div><label>Owner name <span class="req">*</span></label><input name="ownerName" required></div>
+          </div>
+          <div class="row2">
+            <div><label>Phone</label><input name="phone" type="tel" inputmode="tel"></div>
+            <div><label>Vehicle type</label><select name="vehicleType"><option>Two-Wheeler</option><option>Car</option><option>Other</option></select></div>
+          </div>
+          <div class="row2">
+            <div><label>Fuel type</label><select name="fuelType"><option>Petrol</option><option>Diesel</option><option>CNG</option><option>Electric</option></select></div>
+            <div><label>Current odometer (KM)</label><input name="odometer" type="number" inputmode="numeric" min="0" step="any"></div>
+          </div>
+          <label>Vehicle photo (optional)</label><input type="file" name="photo" accept="image/*">
+          <label>Documents (optional)</label><input type="file" name="documents" accept="image/*,application/pdf" multiple>
+          <p class="hint" id="persPinHint">Document PIN will be the last 4 digits of the vehicle number.</p>
+          <button class="btn full" type="submit">Add personal vehicle</button>
+        </form>
+      </details>
+    </section>
+  </main>
+
+  <div id="modal" class="modal hidden"><div class="modal-box"><button class="modal-close" type="button" aria-label="Close">×</button><div id="modalBody"></div></div></div>
+  <div id="toast" class="toast hidden"></div>
+
+<script>
+  // ---------- Boot data from server (sanitized in doGet) ----------
+  var INIT = <?!= initJson ?>;
+
+  var DATA = { dept: [], supp: [], pers: [], allowCngCash: true, webAppUrl: '', today: '' };
+  var PHOTO_CACHE = {};
+  var lockedVid = '';
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
+  function run(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e); });
+      r[fn].apply(r, args);
+    });
+  }
+  function errMsg(e) { return (e && e.message) ? e.message.replace(/^Exception:\s*/, '') : String(e); }
+
+  var toastTimer;
+  function toast(msg, isErr) {
+    var t = $('toast'); t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = 'toast hidden'; }, isErr ? 6000 : 3500);
+  }
+  function banner(html) { var b = $('banner'); if (!html) { b.className = 'banner hidden'; return; } b.innerHTML = html; b.className = 'banner'; }
+
+  // ---------- Navigation (pure client-side: opens instantly, never waits on the server) ----------
+  function go(view) {
+    ['home', 'dept', 'personal'].forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== view); });
+    $('backBtn').classList.toggle('hidden', view === 'home');
+    window.scrollTo(0, 0);
+  }
+  function setTab(tab) {
+    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === tab); });
+    $('tab-fleet').classList.toggle('hidden', tab !== 'fleet');
+    $('tab-supp').classList.toggle('hidden', tab !== 'supp');
+  }
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-go]'); if (g) { go(g.getAttribute('data-go')); return; }
+    var t = e.target.closest('[data-tab]'); if (t) setTab(t.getAttribute('data-tab'));
+  });
+
+  // ---------- Modal ----------
+  function openModal(html) { $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); }
+  function closeModal() { $('modal').classList.add('hidden'); $('modalBody').innerHTML = ''; }
+  document.querySelector('.modal-close').addEventListener('click', closeModal);
+  $('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
+
+  // ---------- Files ----------
+  var MAX_MB = 10;
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      var isImg = /^image\/(jpeg|jpg|png|webp)$/i.test(file.type);
+      if (!isImg && file.size > MAX_MB * 1048576) return reject(new Error(file.name + ' is larger than ' + MAX_MB + ' MB.'));
+      var fr = new FileReader();
+      fr.onerror = function () { reject(new Error('Could not read ' + file.name)); };
+      fr.onload = function () {
+        var dataUrl = String(fr.result);
+        function raw() { return { name: file.name, mimeType: file.type || 'application/octet-stream', data: dataUrl.split(',')[1] }; }
+        if (!isImg) return resolve(raw());
+        var img = new Image();
+        img.onload = function () {
+          var max = 1600, s = Math.min(1, max / Math.max(img.width, img.height));
+          var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve({ name: file.name.replace(/\.[^.]+$/, '') + '.jpg', mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] });
+        };
+        img.onerror = function () { resolve(raw()); };
+        img.src = dataUrl;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function readInputFiles(input) {
+    var files = input && input.files ? Array.prototype.slice.call(input.files) : [];
+    return Promise.all(files.map(readFile));
+  }
+  function formValues(form) {
+    var o = {};
+    new FormData(form).forEach(function (v, k) { if (!(v instanceof File)) o[k] = v; });
+    form.querySelectorAll('input[type=checkbox]').forEach(function (cb) { if (cb.name) o[cb.name] = cb.checked; });
+    return o;
+  }
+  function busy(form, on) {
+    var b = form.querySelector('button[type=submit]');
+    if (!b) return;
+    if (on) { b.dataset.label = b.textContent; b.textContent = 'Saving…'; b.disabled = true; }
+    else { b.textContent = b.dataset.label || b.textContent; b.disabled = false; }
+  }
+
+  // ---------- Vehicle card / photo / documents / QR ----------
+  function findV(kind, id) { return (DATA[kind] || []).filter(function (v) { return v.id === id; })[0]; }
+
+  function renderCard(el, v) {
+    if (!v) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    var meta = [];
+    if (v.name) meta.push(esc(v.name));
+    if (v.type) meta.push(esc(v.type));
+    if (v.fuel) meta.push('⛽ ' + esc(v.fuel));
+    if (v.owner) meta.push('👤 ' + esc(v.owner));
+    if (v.kind === 'dept') meta.push('Odometer: <b>' + esc(v.odometer === '' ? '—' : v.odometer) + ' km</b>');
+    if (v.kind !== 'dept' && v.lastEnd !== '') meta.push('Last ending: ' + esc(v.lastEnd) + ' km');
+    el.innerHTML =
+      '<div class="vc-photo">' + (v.hasPhoto ? 'Loading photo…' : 'No photo') + '</div>' +
+      '<div><div class="plate">' + esc(v.number) + '</div><div class="meta">' + meta.join(' · ') + '</div>' +
+      '<div class="vc-actions">' +
+        '<button type="button" class="btn ghost small" data-act="docs">📄 Documents</button>' +
+        (v.kind === 'dept' ? '<button type="button" class="btn ghost small" data-act="qr">▦ QR code</button>' : '') +
+      '</div></div>';
+    el.classList.remove('hidden');
+    el.querySelector('[data-act=docs]').onclick = function () { openDocs(v); };
+    var q = el.querySelector('[data-act=qr]'); if (q) q.onclick = function () { showQr(v); };
+    if (v.hasPhoto) loadPhoto(el, v);
+  }
+
+  function loadPhoto(el, v) {
+    var box = el.querySelector('.vc-photo');
+    var key = v.kind + ':' + v.id;
+    function show(src) {
+      if (!el.contains(box)) return; // card re-rendered for another vehicle
+      if (!src) { box.textContent = 'No photo'; return; }
+      box.innerHTML = '<img alt="Vehicle photo">';
+      var img = box.querySelector('img'); img.src = src;
+      img.onclick = function () { openModal('<div class="plate">' + esc(v.number) + '</div><img class="full" style="margin-top:10px" src="' + src + '">'); };
+    }
+    if (PHOTO_CACHE[key] !== undefined) return show(PHOTO_CACHE[key]);
+    run('getVehiclePhoto', v.kind, v.id).then(function (src) { PHOTO_CACHE[key] = src; show(src); })
+      .catch(function () { if (el.contains(box)) box.textContent = 'Photo unavailable'; });
+  }
+
+  function openDocs(v) {
+    var hint = v.kind === 'pers' ? 'Enter the last 4 digits of the vehicle number.' : "Enter today's PIN (DDMM — e.g. 03 Dec = 0312).";
+    openModal('<h3>Documents — ' + esc(v.number) + '</h3><p class="hint">' + hint + '</p>' +
+      '<div class="row2" style="margin-top:8px"><input id="docPin" type="password" inputmode="numeric" maxlength="4"><button class="btn" id="docGo" type="button">Unlock</button></div>' +
+      '<div id="docOut"></div>');
+    var pin = $('docPin'); pin.focus();
+    function go() {
+      $('docGo').disabled = true; $('docOut').innerHTML = '<p class="hint">Checking…</p>';
+      run('getVehicleDocuments', v.kind, v.id, pin.value).then(function (docs) {
+        $('docGo').disabled = false;
+        if (!docs.length) { $('docOut').innerHTML = '<p class="hint">No documents uploaded for this vehicle.</p>'; return; }
+        var out = $('docOut'); out.innerHTML = '';
+        docs.forEach(function (d) {
+          var div = document.createElement('div'); div.className = 'doc';
+          div.innerHTML = '<b>' + esc(d.name) + '</b>' + (d.error ? '<p class="hint">' + esc(d.error) + '</p>' : '');
+          if (d.data) {
+            var bin = atob(d.data), arr = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            var url = URL.createObjectURL(new Blob([arr], { type: d.mimeType || 'application/octet-stream' }));
+            if (/^image\//.test(d.mimeType)) { var im = document.createElement('img'); im.src = url; div.appendChild(im); }
+            var a = document.createElement('a'); a.href = url; a.download = d.name; a.target = '_blank'; a.className = 'btn ghost small'; a.style.marginTop = '8px';
+            a.textContent = 'Open / download'; div.appendChild(document.createElement('br')); div.appendChild(a);
+          } else if (d.url) {
+            var l = document.createElement('a'); l.href = d.url; l.target = '_blank'; l.textContent = 'Open in Drive'; div.appendChild(document.createElement('br')); div.appendChild(l);
+          }
+          out.appendChild(div);
+        });
+      }).catch(function (e) { $('docGo').disabled = false; $('docOut').innerHTML = '<p class="hint" style="color:#b3261e">' + esc(errMsg(e)) + '</p>'; });
+    }
+    $('docGo').onclick = go;
+    pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+  }
+
+  function qrUrl(v) { return DATA.webAppUrl ? DATA.webAppUrl + '?mode=dept&vid=' + encodeURIComponent(v.id) : ''; }
+  function showQr(v) {
+    var url = qrUrl(v);
+    openModal('<div style="text-align:center"><div class="plate">' + esc(v.number) + '</div><div class="meta">' + esc(v.name) + '</div>' +
+      '<div class="qrwrap" id="qrBox"></div><p class="hint" style="word-break:break-all">' + esc(url || 'Deploy the web app to get the QR link.') + '</p>' +
+      '<button class="btn noprint" type="button" onclick="window.print()">Print</button></div>');
+    if (url && window.QRCode) new QRCode($('qrBox'), { text: url, width: 220, height: 220 });
+    else if (url) $('qrBox').textContent = 'QR library could not load — use the link above.';
+  }
+
+  // ---------- Selects ----------
+  function fillSelect(sel, list, emptyLabel) {
+    var cur = sel.value;
+    sel.innerHTML = '<option value="">' + esc(list.length ? '— Select vehicle —' : emptyLabel) + '</option>' +
+      list.map(function (v) { return '<option value="' + esc(v.id) + '">' + esc(v.number + (v.name ? ' — ' + v.name : v.owner ? ' — ' + v.owner : '')) + '</option>'; }).join('');
+    if (cur && list.some(function (v) { return v.id === cur; })) sel.value = cur;
+  }
+  function today() { return DATA.today || new Date().toISOString().slice(0, 10); }
+  function setDate(form) { var d = form.querySelector('input[name=tripDate]'); if (d && !d.value) d.value = today(); }
+
+  function renderAll() {
+    fillSelect($('fleetSelect'), DATA.dept, 'No department vehicles yet — add one below (admin)');
+    fillSelect($('suppSelect'), DATA.supp, 'No supportive vehicles yet — add one below');
+    fillSelect($('persSelect'), DATA.pers.filter(function (v) { return v.status === 'Running'; }), 'No running vehicles — add or activate one below');
+    if (lockedVid) { $('fleetSelect').value = lockedVid; $('fleetSelect').disabled = true; $('fleetLock').classList.remove('hidden'); }
+    onFleetChange(); onSuppChange(); onPersChange(); renderPersList();
+  }
+
+  // ---------- Department Fleet ----------
+  function curFleet() { return findV('dept', $('fleetSelect').value); }
+  function onFleetChange() {
+    var v = curFleet();
+    renderCard($('fleetCard'), v);
+    $('fleetForm').classList.toggle('hidden', !v);
+    if (v) { $('fleetStart').value = v.odometer === '' ? 0 : v.odometer; setDate($('fleetForm')); updateFleetTotal(); updateFleetFuel(); }
+  }
+  function updateFleetTotal() {
+    var v = curFleet(); if (!v) return;
+    var start = Number(v.odometer) || 0, endS = $('fleetEnd').value, el = $('fleetTotal');
+    if (endS === '') { el.textContent = 'Total KM: —'; el.className = 'total'; return; }
+    var t = Number(endS) - start;
+    el.textContent = t > 0 ? 'Total KM: ' + Math.round(t * 10) / 10 + ' km' : 'Ending KM must be greater than the odometer (' + start + ')';
+    el.className = 'total' + (t > 0 ? '' : ' bad');
+  }
+  function updateFleetFuel() {
+    var on = $('fleetFuel').checked;
+    $('fleetFuelBox').classList.toggle('hidden', !on);
+    var isCng = $('fleetFuelType').value === 'CNG';
+    var cashOk = DATA.allowCngCash && isCng;
+    var cashOpt = $('fleetPay').querySelector('option[value=Cash]');
+    cashOpt.disabled = !cashOk; cashOpt.hidden = !cashOk;
+    if (!cashOk) $('fleetPay').value = 'Indent';
+    var cash = $('fleetPay').value === 'Cash';
+    $('fleetIndentWrap').classList.toggle('hidden', cash);
+    $('fleetIndent').required = on && !cash;
+    $('fleetAmt').required = on && cash;
+    $('fleetAmtReq').classList.toggle('hidden', !cash);
+    $('fleetFuelRule').textContent = DATA.allowCngCash ? 'Department fuel must be filled on Indent. Cash is allowed only for CNG.' : 'Department fuel must be filled on Indent.';
+    // default fuel type to vehicle's fuel
+  }
+  $('fleetSelect').addEventListener('change', onFleetChange);
+  $('fleetEnd').addEventListener('input', updateFleetTotal);
+  $('fleetFuel').addEventListener('change', function () {
+    var v = curFleet();
+    if ($('fleetFuel').checked && v && v.fuel) { $('fleetFuelType').value = /^CNG$/i.test(v.fuel) ? 'CNG' : /Diesel/i.test(v.fuel) ? 'Diesel' : 'Petrol'; }
+    updateFleetFuel();
+  });
+  $('fleetFuelType').addEventListener('change', updateFleetFuel);
+  $('fleetPay').addEventListener('change', updateFleetFuel);
+
+  $('fleetForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = this, v = curFleet(); if (!v) return;
+    var p = formValues(form); p.vid = v.id;
+    var total = Number(p.endingKm) - (Number(v.odometer) || 0);
+    if (!(total > 0)) { toast('Ending KM must be greater than the current odometer.', true); return; }
+    if (total > 1000 && !confirm('Total KM is ' + total + ' km. Is that correct?')) return;
+    busy(form, true);
+    run('submitDeptLog', p).then(function (r) {
+      v.odometer = r.newOdometer;
+      var keepDriver = p.driverName; form.reset(); form.querySelector('[name=driverName]').value = keepDriver;
+      onFleetChange();
+      toast('✅ Trip saved — ' + r.totalKm + ' km. Odometer now ' + r.newOdometer + ' km.');
+    }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
+  });
+
+  // Admin: add department vehicle
+  $('adminUnlock').addEventListener('click', function () {
+    var b = this; b.disabled = true;
+    run('verifyAdminPin', $('adminPin').value).then(function () {
+      $('adminGate').classList.add('hidden'); $('addDeptForm').classList.remove('hidden');
+    }).catch(function (e) { toast(errMsg(e), true); }).then(function () { b.disabled = false; });
+  });
+  $('addDeptForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = this, p = formValues(form); p.adminPin = $('adminPin').value;
+    busy(form, true);
+    Promise.all([readInputFiles(form.querySelector('[name=photo]')), readInputFiles(form.querySelector('[name=documents]'))])
+      .then(function (f) { p.photo = f[0][0] || null; p.documents = f[1]; return run('addDeptVehicle', p); })
+      .then(function (v) {
+        DATA.dept.push(v); form.reset(); renderAll();
+        if (!lockedVid) { $('fleetSelect').value = v.id; onFleetChange(); }
+        toast('✅ ' + v.number + ' added.'); showQr(v);
+      }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
+  });
+
+  // ---------- Supportive ----------
+  function curSupp() { return findV('supp', $('suppSelect').value); }
+  function onSuppChange() {
+    var v = curSupp();
+    renderCard($('suppCard'), v);
+    $('suppForm').classList.toggle('hidden', !v);
+    if (v) { $('suppStart').value = v.lastEnd === '' ? '' : v.lastEnd; $('suppEnd').value = ''; setDate($('suppForm')); calcTotal('supp'); }
+  }
+  function calcTotal(prefix) {
+    var s = $(prefix + 'Start').value, en = $(prefix + 'End').value, el = $(prefix + 'Total');
+    if (s === '' || en === '') { el.textContent = 'Total KM: —'; el.className = 'total'; return null; }
+    var t = Number(en) - Number(s);
+    el.textContent = t > 0 ? 'Total KM: ' + Math.round(t * 10) / 10 + ' km' : 'Ending KM must be greater than Starting KM';
+    el.className = 'total' + (t > 0 ? '' : ' bad');
+    return t;
+  }
+  $('suppSelect').addEventListener('change', onSuppChange);
+  ['suppStart', 'suppEnd'].forEach(function (id) { $(id).addEventListener('input', function () { calcTotal('supp'); }); });
+  $('suppFuel').addEventListener('change', function () { var on = this.checked; $('suppFuelBox').classList.toggle('hidden', !on); $('suppIndent').required = on; });
+
+  $('suppForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = this, v = curSupp(); if (!v) return;
+    var t = calcTotal('supp'); if (!(t > 0)) { toast('Ending KM must be greater than Starting KM.', true); return; }
+    var p = formValues(form); p.vid = v.id; p.paymentMode = 'Indent';
+    busy(form, true);
+    run('submitSupportiveLog', p).then(function (r) {
+      v.lastEnd = r.lastEnd; form.reset(); $('suppFuelBox').classList.add('hidden'); onSuppChange();
+      toast('✅ Trip saved — ' + r.totalKm + ' km.');
+    }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
+  });
+
+  $('addSuppForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = this, p = formValues(form);
+    busy(form, true);
+    Promise.all([readInputFiles(form.querySelector('[name=photo]')), readInputFiles(form.querySelector('[name=documents]'))])
+      .then(function (f) { p.photo = f[0][0] || null; p.documents = f[1]; return run('addSupportiveVehicle', p); })
+      .then(function (v) { DATA.supp.push(v); form.reset(); renderAll(); $('suppSelect').value = v.id; onSuppChange(); toast('✅ ' + v.number + ' added.'); })
+      .catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
+  });
+
+  // ---------- Personal ----------
+  function curPers() { return findV('pers', $('persSelect').value); }
+  function onPersChange() {
+    var v = curPers();
+    renderCard($('persCard'), v);
+    $('persForm').classList.toggle('hidden', !v);
+    if (v) { $('persStart').value = v.lastEnd === '' ? '' : v.lastEnd; $('persEnd').value = ''; setDate($('persForm')); calcTotal('pers'); }
+  }
+  $('persSelect').addEventListener('change', onPersChange);
+  ['persStart', 'persEnd'].forEach(function (id) { $(id).addEventListener('input', function () { calcTotal('pers'); }); });
+  $('persFuel').addEventListener('change', function () {
+    var on = this.checked; $('persFuelBox').classList.toggle('hidden', !on);
+    $('persAmt').required = on; $('persBill').required = on;
+  });
+
+  $('persForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = this, v = curPers(); if (!v) return;
+    var t = calcTotal('pers'); if (!(t > 0)) { toast('Ending KM must be greater than Starting KM.', true); return; }
+    var p = formValues(form); p.vid = v.id;
+    if (p.fuelFilled) {
+      if (!(Number(p.fuelAmount) > 0)) { toast('Enter the total fuel amount (₹).', true); return; }
+      if (!$('persBill').files.length) { toast('Please attach a photo of the fuel bill.', true); return; }
+    }
+    busy(form, true);
+    (p.fuelFilled ? readInputFiles($('persBill')) : Promise.resolve([]))
+      .then(function (f) { p.fuelBill = f[0] || null; return run('submitPersonalLog', p); })
+      .then(function (r) {
+        v.lastEnd = r.lastEnd; var hadFuel = p.fuelFilled; form.reset(); $('persFuelBox').classList.add('hidden'); onPersChange();
+        toast('✅ Trip saved — ' + r.totalKm + ' km.' + (hadFuel ? ' Remember to submit the physical fuel bill.' : ''));
+      }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
+  });
+
+  function renderPersList() {
+    var q = ($('persSearch').value || '').toLowerCase();
+    var list = DATA.pers.filter(function (v) { return !q || (v.number + ' ' + v.owner).toLowerCase().indexOf(q) > -1; });
+    $('persList').innerHTML = list.length ? list.map(function (v) {
+      var run_ = v.status === 'Running';
+      return '<div class="item"><div><b>' + esc(v.number) + '</b> <span class="badge ' + (run_ ? 'run' : 'off') + '">' + esc(v.status) + '</span>' +
+        '<div class="meta">' + esc(v.owner) + '</div></div>' +
+        '<button type="button" class="btn ghost small" data-toggle="' + esc(v.id) + '">' + (run_ ? 'Mark Inactive' : 'Mark Running') + '</button></div>';
+    }).join('') : '<p class="hint">No personal vehicles found.</p>';
+  }
+  $('persSearch').addEventListener('input', renderPersList);
+  $('persList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-toggle]'); if (!b) return;
+    var v = findV('pers', b.getAttribute('data-toggle')); if (!v) return;
+    var next = v.status === 'Running' ? 'Inactive' : 'Running';
+    b.disabled = true;
+    run('setPersonalStatus', v.id, next).then(function (nv) {
+      v.status = nv.status; renderAll(); toast(v.number + ' is now ' + v.status + '.');
+    }).catch(function (e) { b.disabled = false; toast(errMsg(e), true); });
+  });
+
+  $('persNewNum').addEventListener('input', function () {
+    var d = this.value.replace(/\D/g, '').slice(-4);
+    $('persPinHint').textContent = 'Document PIN will be the last 4 digits of the vehicle number' + (d ? ': ' + d : '.');
+  });
+  $('addPersForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = this, p = formValues(form);
+    busy(form, true);
+    Promise.all([readInputFiles(form.querySelector('[name=photo]')), readInputFiles(form.querySelector('[name=documents]'))])
+      .then(function (f) { p.photo = f[0][0] || null; p.documents = f[1]; return run('addPersonalVehicle', p); })
+      .then(function (v) {
+        DATA.pers.push(v); form.reset(); renderAll(); $('persSelect').value = v.id; onPersChange();
+        toast('✅ ' + v.number + ' added. Document PIN: ' + v.docPin);
+      }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
+  });
+
+  // ---------- Load ----------
+  function load() {
+    banner('');
+    run('getAppData').then(function (d) {
+      DATA = d;
+      if (INIT.vid) {
+        if (findV('dept', INIT.vid)) lockedVid = INIT.vid;
+        else banner('QR vehicle "' + esc(INIT.vid) + '" was not found in Dept_Vehicles. Please choose a vehicle manually.');
+      }
+      renderAll();
+    }).catch(function (e) {
+      ['fleetSelect', 'suppSelect', 'persSelect'].forEach(function (id) { $(id).innerHTML = '<option value="">Could not load vehicles</option>'; });
+      banner('Could not load data: ' + esc(errMsg(e)) + ' <button class="btn small" type="button" id="retryBtn">Retry</button>');
+      $('retryBtn').onclick = load;
+    });
+  }
+
+  // Deep links: ?mode=dept&vid=XXX, ?mode=supportive, ?mode=personal
+  if (INIT.mode === 'dept') { go('dept'); setTab('fleet'); }
+  else if (INIT.mode === 'supportive') { go('dept'); setTab('supp'); }
+  else if (INIT.mode === 'personal') { go('personal'); }
+  load();
+</script>
+</body>
+</html>
