@@ -54,6 +54,58 @@ const DEFAULT_SETTINGS = [
 
 const KIND_SHEET = { dept: SH.DEPT, supp: SH.SUPP, pers: SH.PERS };
 
+// ====== ACCESS CODE (kept in Script Properties, never in this code) ======
+// Script Properties needed: ACCESS_CODE (what users type once per phone) and TOKEN_SALT (long random text).
+// A phone that enters the right code gets a token saved on that phone, so it is not asked again.
+// Changing ACCESS_CODE or TOKEN_SALT makes every phone ask for the code again.
+const UNLOCK_MAX_PER_DEVICE = 5;   // wrong codes per phone per 10 minutes
+const UNLOCK_MAX_GLOBAL = 30;      // wrong codes from all phones per 10 minutes
+
+function authSecrets_() {
+  const p = PropertiesService.getScriptProperties();
+  const code = String(p.getProperty('ACCESS_CODE') || '').trim();
+  const salt = String(p.getProperty('TOKEN_SALT') || '').trim();
+  if (!code || !salt) throw new Error('App not set up yet: add Script Properties ACCESS_CODE and TOKEN_SALT.');
+  return { code: code, salt: salt };
+}
+
+function cleanDevice_(d) {
+  d = String(d || '');
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(d)) throw new Error('AUTH: Please enter the access code.');
+  return d;
+}
+
+function makeToken_(device, s) {
+  const sig = Utilities.computeHmacSha256Signature(device + '|' + s.code, s.salt);
+  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
+}
+
+/** Every function the page calls checks this first. */
+function requireAuth_(auth) {
+  if (!auth || !auth.device || !auth.token) throw new Error('AUTH: Please enter the access code.');
+  const s = authSecrets_();
+  if (makeToken_(cleanDevice_(auth.device), s) !== String(auth.token)) {
+    throw new Error('AUTH: Access code changed. Please enter the new access code.');
+  }
+}
+
+/** Called from the lock screen. Returns a token the phone keeps. */
+function unlockApp(device, code) {
+  const s = authSecrets_();
+  device = cleanDevice_(device);
+  const cache = CacheService.getScriptCache();
+  const dk = 'unlock_' + device, gk = 'unlock_all';
+  const d = Number(cache.get(dk) || 0), g = Number(cache.get(gk) || 0);
+  if (d >= UNLOCK_MAX_PER_DEVICE || g >= UNLOCK_MAX_GLOBAL) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
+  if (String(code || '').trim() !== s.code) {
+    cache.put(dk, String(d + 1), 600);
+    cache.put(gk, String(g + 1), 600);
+    throw new Error('Incorrect access code.');
+  }
+  cache.remove(dk);
+  return makeToken_(device, s);
+}
+
 // ====== WEB APP ENTRY ======
 function doGet(e) {
   ensureAll_();
@@ -290,7 +342,8 @@ function fileIdFromUrl_(u) {
 
 // ====== PUBLIC API (called from Index.html via google.script.run) ======
 
-function getAppData() {
+function getAppData(auth) {
+  requireAuth_(auth);
   ensureAll_();
   const s = settings_();
   const dept = readRows_(SH.DEPT).map(function (r) { return publicVehicle_('dept', r); })
@@ -308,14 +361,20 @@ function getAppData() {
   };
 }
 
-function verifyAdminPin(pin) {
+function verifyAdminPin(auth, pin) {
+  requireAuth_(auth);
+  return checkAdminPin_(pin);
+}
+
+function checkAdminPin_(pin) {
   const expected = String(settings_().ADMIN_PIN || '2026').trim();
   if (String(pin || '').trim() !== expected) throw new Error('Incorrect admin PIN.');
   return true;
 }
 
 /** Returns a data: URL for the vehicle photo, or '' if none. */
-function getVehiclePhoto(kind, vid) {
+function getVehiclePhoto(auth, kind, vid) {
+  requireAuth_(auth);
   const v = findVehicle_(kind, vid);
   if (!v) throw new Error('Vehicle not found.');
   const id = fileIdFromUrl_(v.Photo_URL);
@@ -334,7 +393,8 @@ function getVehiclePhoto(kind, vid) {
  *  - dept / supp: today's DDMM PIN
  *  - pers: last 4 digits of the vehicle number
  */
-function getVehicleDocuments(kind, vid, pin) {
+function getVehicleDocuments(auth, kind, vid, pin) {
+  requireAuth_(auth);
   const v = findVehicle_(kind, vid);
   if (!v) throw new Error('Vehicle not found.');
 
@@ -366,9 +426,10 @@ function getVehicleDocuments(kind, vid, pin) {
 
 // ---------- Add vehicles ----------
 
-function addDeptVehicle(p) {
+function addDeptVehicle(auth, p) {
+  requireAuth_(auth);
   p = p || {};
-  verifyAdminPin(p.adminPin);
+  checkAdminPin_(p.adminPin);
   return withLock_(function () {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
     const id = normId_(number);
@@ -389,7 +450,8 @@ function addDeptVehicle(p) {
   });
 }
 
-function addSupportiveVehicle(p) {
+function addSupportiveVehicle(auth, p) {
+  requireAuth_(auth);
   p = p || {};
   return withLock_(function () {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
@@ -408,7 +470,8 @@ function addSupportiveVehicle(p) {
   });
 }
 
-function addPersonalVehicle(p) {
+function addPersonalVehicle(auth, p) {
+  requireAuth_(auth);
   p = p || {};
   return withLock_(function () {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
@@ -430,7 +493,8 @@ function addPersonalVehicle(p) {
   });
 }
 
-function setPersonalStatus(vid, status) {
+function setPersonalStatus(auth, vid, status) {
+  requireAuth_(auth);
   if (['Running', 'Inactive'].indexOf(status) === -1) throw new Error('Invalid status.');
   return withLock_(function () {
     const v = findVehicle_('pers', vid);
@@ -465,7 +529,8 @@ function deptFuel_(p, allowCngCash) {
 
 // ---------- Trip submissions ----------
 
-function submitDeptLog(p) {
+function submitDeptLog(auth, p) {
+  requireAuth_(auth);
   p = p || {};
   const allowCngCash = truthy_(settings_().ALLOW_CNG_CASH);
   return withLock_(function () {
@@ -491,7 +556,8 @@ function submitDeptLog(p) {
   });
 }
 
-function submitSupportiveLog(p) {
+function submitSupportiveLog(auth, p) {
+  requireAuth_(auth);
   p = p || {};
   return withLock_(function () {
     const v = findVehicle_('supp', p.vid);
@@ -514,7 +580,8 @@ function submitSupportiveLog(p) {
   });
 }
 
-function submitPersonalLog(p) {
+function submitPersonalLog(auth, p) {
+  requireAuth_(auth);
   p = p || {};
   return withLock_(function () {
     const v = findVehicle_('pers', p.vid);

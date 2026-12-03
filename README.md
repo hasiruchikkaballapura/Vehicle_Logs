@@ -24,8 +24,11 @@ Rollback: Apps Script, Deploy, Manage deployments, Edit, choose the previous ver
 
 ## One-time setup
 1. `src/.clasp.json`: Script ID of the Apps Script project (Project Settings, IDs).
-2. If the project is standalone (not opened from the Sheet's Extensions menu), add Script Property
-   `SHEET_ID` = the Sheet's ID. A project bound to the Sheet needs nothing.
+2. Script Properties (Apps Script, Project Settings, Script Properties). Values never go in the code:
+   - `SHEET_ID`: the Sheet's ID.
+   - `ACCESS_CODE`: the code people type once per phone to open the app.
+   - `TOKEN_SALT`: long random text (30+ characters) used to sign the token saved on each phone.
+   Changing `ACCESS_CODE` (or `TOKEN_SALT`) makes every phone ask for the code again.
 3. Repository secrets (Settings, Secrets and variables, Actions):
    - `CLASPRC_JSON`: contents of `.clasprc.json` from a fresh `clasp login` (clasp 2.4.2, department account);
      delete the file from the laptop afterwards (`clasp logout`).
@@ -33,6 +36,11 @@ Rollback: Apps Script, Deploy, Manage deployments, Edit, choose the previous ver
 4. Actions, **Vehicle Log - deploy to Apps Script**, Run workflow with "Only compare" ticked: check the result.
    Then run it again unticked to go live.
 5. In the Apps Script editor run `setup` once (creates the Sheet tabs).
+
+## Access
+The web app is open to anyone with the link (no Google sign-in), so the page asks for `ACCESS_CODE` once per phone.
+The phone keeps a signed token; every request is checked against it on the server. 5 wrong codes lock that phone
+for 10 minutes (30 from all phones lock everyone for 10 minutes).
 
 ## Sheet tabs (created automatically)
 `Settings`, `Dept_Vehicles`, `Supportive_Vehicles`, `Personal_Vehicles`, `Dept_Log`, `Supportive_Log`, `Personal_Log`.

@@ -79,8 +79,20 @@
   <div id="banner" class="banner hidden"></div>
 
   <main>
+    <!-- ================= LOCK ================= -->
+    <section id="view-lock" class="view">
+      <div class="card" style="max-width:380px;margin:40px auto;text-align:center">
+        <div style="font-size:40px">🔒</div>
+        <h3>Enter access code</h3>
+        <p class="hint">You only need to do this once on this phone.</p>
+        <input id="lockCode" type="password" autocomplete="off" style="margin-top:12px;text-align:center">
+        <button class="btn full" id="lockGo" type="button">Open</button>
+        <p class="hint" id="lockMsg" style="color:#b3261e"></p>
+      </div>
+    </section>
+
     <!-- ================= HOME ================= -->
-    <section id="view-home" class="view">
+    <section id="view-home" class="view hidden">
       <p class="lead">Choose a vehicle category</p>
       <div class="cat-grid">
         <button class="cat" data-go="dept" type="button">🚙<span>Department Vehicle</span></button>
@@ -300,11 +312,30 @@
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
-  function run(fn) {
-    var args = Array.prototype.slice.call(arguments, 1);
+  // ---------- Access code: token saved on this phone ----------
+  var AUTH_KEY = 'vehicleLogAuth';
+  function getAuth() { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { return null; } }
+  function saveAuth(a) { try { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); } catch (e) {} }
+  function clearAuth() { try { localStorage.removeItem(AUTH_KEY); } catch (e) {} }
+  function newDeviceId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var a = new Uint8Array(16); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  var AUTH = getAuth();
+
+  function rawRun(fn, args) {
     return new Promise(function (resolve, reject) {
       var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e); });
       r[fn].apply(r, args);
+    });
+  }
+  // All data calls send this phone's token first; if the code was changed, show the lock screen again.
+  function run(fn) {
+    var args = [AUTH].concat(Array.prototype.slice.call(arguments, 1));
+    return rawRun(fn, args).catch(function (e) {
+      if (/^AUTH:/.test(errMsg(e))) { clearAuth(); AUTH = null; showLock(errMsg(e).replace(/^AUTH:\s*/, '')); }
+      throw e;
     });
   }
   function errMsg(e) { return (e && e.message) ? e.message.replace(/^Exception:\s*/, '') : String(e); }
@@ -318,8 +349,9 @@
 
   // ---------- Navigation (pure client-side: opens instantly, never waits on the server) ----------
   function go(view) {
-    ['home', 'dept', 'personal'].forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== view); });
-    $('backBtn').classList.toggle('hidden', view === 'home');
+    if (!AUTH) view = 'lock';
+    ['lock', 'home', 'dept', 'personal'].forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== view); });
+    $('backBtn').classList.toggle('hidden', view === 'home' || view === 'lock');
     window.scrollTo(0, 0);
   }
   function setTab(tab) {
@@ -682,17 +714,42 @@
       }
       renderAll();
     }).catch(function (e) {
+      if (!AUTH) return; // lock screen is already showing
       ['fleetSelect', 'suppSelect', 'persSelect'].forEach(function (id) { $(id).innerHTML = '<option value="">Could not load vehicles</option>'; });
       banner('Could not load data: ' + esc(errMsg(e)) + ' <button class="btn small" type="button" id="retryBtn">Retry</button>');
       $('retryBtn').onclick = load;
     });
   }
 
+  // ---------- Lock screen ----------
+  function showLock(msg) {
+    closeModal(); go('lock');
+    $('lockMsg').textContent = msg || '';
+    $('lockCode').value = ''; $('lockCode').focus();
+  }
+  function unlock() {
+    var code = $('lockCode').value.trim();
+    if (!code) { $('lockMsg').textContent = 'Enter the access code.'; return; }
+    var device = (AUTH && AUTH.device) || newDeviceId();
+    $('lockGo').disabled = true; $('lockMsg').textContent = '';
+    rawRun('unlockApp', [device, code]).then(function (token) {
+      AUTH = { device: device, token: token }; saveAuth(AUTH);
+      start();
+    }).catch(function (e) { $('lockMsg').textContent = errMsg(e); })
+      .then(function () { $('lockGo').disabled = false; });
+  }
+  $('lockGo').addEventListener('click', unlock);
+  $('lockCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') unlock(); });
+
   // Deep links: ?mode=dept&vid=XXX, ?mode=supportive, ?mode=personal
-  if (INIT.mode === 'dept') { go('dept'); setTab('fleet'); }
-  else if (INIT.mode === 'supportive') { go('dept'); setTab('supp'); }
-  else if (INIT.mode === 'personal') { go('personal'); }
-  load();
+  function start() {
+    if (INIT.mode === 'dept') { go('dept'); setTab('fleet'); }
+    else if (INIT.mode === 'supportive') { go('dept'); setTab('supp'); }
+    else if (INIT.mode === 'personal') { go('personal'); }
+    else go('home');
+    load();
+  }
+  if (AUTH) start(); else showLock('');
 </script>
 </body>
 </html>
