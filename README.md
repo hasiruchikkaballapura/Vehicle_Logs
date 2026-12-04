@@ -1,6 +1,7 @@
 # Environmental Outreach Vehicle Log
 
-Google Apps Script web app for logging Department Fleet, Supportive and Personal vehicle trips.
+Google Apps Script web app for logging trips of Department Fleet, Personal Vehicles (staff / supportive) and
+Guest / Volunteer Vehicles, with a Department Vehicles directory and an in-app document viewer.
 Trip data goes to the Google Sheet **Environmental Outreach Vehicle Log**; photos, documents and fuel bills
 go to a Drive folder **Vehicle Log Uploads** (created automatically). Only code lives here, never data or IDs
 other than the Apps Script project's Script ID.
@@ -51,9 +52,12 @@ The phone keeps a signed token; every request is checked against it on the serve
 for 10 minutes (30 from all phones lock everyone for 10 minutes).
 
 ## Sheet tabs (created automatically)
-`Settings`, `Dept_Vehicles`, `Supportive_Vehicles`, `Personal_Vehicles`, `Dept_Log`, `Supportive_Log`, `Personal_Log`.
-Existing tabs are kept; missing columns are added at the end. `Settings`: `ADMIN_PIN` (default 2026),
-`ALLOW_CNG_CASH` (TRUE/FALSE).
+`Settings`, `Dept_Vehicles`, `Staff_Vehicles` (Personal Vehicles), `Guest_Vehicles` (Guest / Volunteer), `Dept_Log`,
+`Staff_Log`, `Guest_Log`, `Indent_Requests`, `Vehicle_Documents` (one row per document: type, Expiry_Date, file),
+`Doc_Access_Log` (who opened which vehicle's documents), `Odometer_Updates`.
+Existing tabs are kept; missing columns are added at the end. Old tab names (Supportive_*, Personal_*) are renamed
+automatically. `Settings` holds the PINs (`ADMIN_PIN`, `Team_PIN`), `ALLOW_CNG_CASH` and `Coordinator_WhatsApp`.
+PIN values are kept only in the Sheet, never in this repository.
 
 ## Links
 - Form: https://hasiruchikkaballapura.github.io/Vehicle_Logs/

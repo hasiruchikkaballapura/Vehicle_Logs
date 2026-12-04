@@ -15,45 +15,65 @@ const HOSTED_URL = 'https://hasiruchikkaballapura.github.io/Vehicle_Logs/';
 // Sheet: if this project is bound to the Sheet, nothing to set. If it is a standalone project,
 // add Script Property SHEET_ID (Project Settings > Script Properties). No IDs are kept in this code.
 const APP_TITLE = 'Environmental Outreach Vehicle Log';
-const TIMEZONE = 'Asia/Kolkata';              // used for DDMM PIN and timestamps
+const TIMEZONE = 'Asia/Kolkata';              // used for dates and timestamps
 const MAX_FILE_BYTES = 10 * 1024 * 1024;      // 10 MB per uploaded file
-const PIN_MAX_ATTEMPTS = 5;                   // wrong document PINs before lockout
+const PIN_MAX_ATTEMPTS = 5;                   // wrong PINs before lockout
 const PIN_LOCK_SECONDS = 600;                 // 10-minute lockout
 
+// Categories (internal kind -> what people see):
+//   dept = Department Fleet, supp = Personal Vehicles (staff / supportive), pers = Guest / Volunteer Vehicles
 const SH = {
   SETTINGS: 'Settings',
   DEPT: 'Dept_Vehicles',
-  SUPP: 'Supportive_Vehicles',
-  PERS: 'Personal_Vehicles',
+  SUPP: 'Staff_Vehicles',
+  PERS: 'Guest_Vehicles',
   DEPT_LOG: 'Dept_Log',
-  SUPP_LOG: 'Supportive_Log',
-  PERS_LOG: 'Personal_Log',
-  INDENT: 'Indent_Requests'
+  SUPP_LOG: 'Staff_Log',
+  PERS_LOG: 'Guest_Log',
+  INDENT: 'Indent_Requests',
+  DOCS: 'Vehicle_Documents',
+  DOC_LOG: 'Doc_Access_Log',
+  ODO: 'Odometer_Updates'
 };
+
+// Tabs renamed on 4 Dec 2026. If only the old tab exists, it is renamed (data kept) instead of making a new one.
+const LEGACY_NAMES = {
+  Staff_Vehicles: 'Supportive_Vehicles', Staff_Log: 'Supportive_Log',
+  Guest_Vehicles: 'Personal_Vehicles', Guest_Log: 'Personal_Log'
+};
+const KIND_LABEL = { dept: 'Department Fleet', supp: 'Personal Vehicles (Staff)', pers: 'Guest / Volunteer' };
+const DOC_TYPES = ['RC', 'Insurance', 'Pollution / PUC', 'Fitness', 'Permit', 'Other'];
+const FUELS = ['Petrol', 'Diesel', 'CNG', 'Electric'];
 
 const HEADERS = {
   Settings: ['Key', 'Value', 'Notes'],
   Dept_Vehicles: ['Vehicle_ID', 'Vehicle_Number', 'Vehicle_Name', 'Vehicle_Type', 'Fuel_Type',
     'Current_Odometer_KM', 'Status', 'Photo_URL', 'Document_URLs', 'QR_Link', 'Added_On', 'Last_Updated'],
-  Supportive_Vehicles: ['Vehicle_ID', 'Vehicle_Number', 'Vehicle_Name', 'Owner_Name', 'Fuel_Type',
-    'Last_Ending_KM', 'Status', 'Photo_URL', 'Document_URLs', 'Added_On', 'Last_Updated'],
-  Personal_Vehicles: ['Vehicle_ID', 'Vehicle_Number', 'Owner_Name', 'Phone', 'Vehicle_Type', 'Fuel_Type',
+  Staff_Vehicles: ['Vehicle_ID', 'Vehicle_Number', 'Vehicle_Name', 'Owner_Name', 'Fuel_Type',
+    'Last_Ending_KM', 'Status', 'Photo_URL', 'Document_URLs', 'Added_On', 'Last_Updated', 'Phone'],
+  Guest_Vehicles: ['Vehicle_ID', 'Vehicle_Number', 'Owner_Name', 'Phone', 'Vehicle_Type', 'Fuel_Type',
     'Last_Ending_KM', 'Status', 'Photo_URL', 'Document_URLs', 'Added_On', 'Last_Updated'],
   Dept_Log: ['Timestamp', 'Log_ID', 'Vehicle_ID', 'Vehicle_Number', 'Driver_Name', 'Trip_Date',
     'Starting_KM', 'Ending_KM', 'Total_KM', 'Purpose', 'From_Location', 'To_Location',
-    'Fuel_Filled', 'Fuel_Type', 'Payment_Mode', 'Indent_No', 'Fuel_Litres', 'Fuel_Amount', 'Remarks', 'Submitted_By'],
-  Supportive_Log: ['Timestamp', 'Log_ID', 'Vehicle_ID', 'Vehicle_Number', 'Driver_Name', 'Trip_Date',
+    'Fuel_Filled', 'Fuel_Type', 'Payment_Mode', 'Indent_No', 'Fuel_Litres', 'Fuel_Amount', 'Remarks', 'Submitted_By',
+    'Odometer_Corrected_From'],
+  Staff_Log: ['Timestamp', 'Log_ID', 'Vehicle_ID', 'Vehicle_Number', 'Driver_Name', 'Trip_Date',
     'Starting_KM', 'Ending_KM', 'Total_KM', 'Purpose', 'From_Location', 'To_Location',
     'Fuel_Filled', 'Fuel_Type', 'Payment_Mode', 'Indent_No', 'Fuel_Litres', 'Fuel_Amount', 'Remarks', 'Submitted_By'],
   // Order chosen so a trip reads left to right: who, when, why, how the KM was recorded, then KM or photo links.
-  Personal_Log: ['Timestamp', 'Log_ID', 'Trip_Date', 'Vehicle_Number', 'Owner_Name', 'Driver_Name', 'Owner_Phone',
+  Guest_Log: ['Timestamp', 'Log_ID', 'Trip_Date', 'Vehicle_Number', 'Owner_Name', 'Driver_Name', 'Owner_Phone',
     'Purpose', 'KM_Entry', 'Starting_KM', 'Ending_KM', 'Total_KM', 'Start_KM_Photo_URL', 'End_KM_Photo_URL',
     'From_Location', 'To_Location', 'Fuel_Filled', 'Fuel_Amount', 'Fuel_Bill_URL', 'Remarks', 'Vehicle_ID', 'Submitted_By'],
-  Indent_Requests: ['Timestamp', 'Vehicle_Number', 'Fuel_Type', 'Litres', 'Needed_On', 'Project']
+  Indent_Requests: ['Timestamp', 'Vehicle_Number', 'Fuel_Type', 'Litres', 'Needed_On', 'Project'],
+  // One row per document file. Doc_Type and Expiry_Date can also be typed here directly.
+  Vehicle_Documents: ['Vehicle_Number', 'Category', 'Doc_Type', 'Expiry_Date', 'File_URL', 'Vehicle_ID', 'Added_On'],
+  Doc_Access_Log: ['Timestamp', 'Name', 'Phone', 'Vehicle_Number', 'Category', 'Source'],
+  Odometer_Updates: ['Timestamp', 'Vehicle_Number', 'Old_KM', 'New_KM', 'Name', 'Source']
 };
 
 const DEFAULT_SETTINGS = [
-  ['ADMIN_PIN', '2026', 'PIN required to add Core Department Vehicles'],
+  ['ADMIN_PIN', '', 'PIN to add or edit vehicles, photos and documents'],
+  ['Team_PIN', '', 'PIN for the Department Vehicles directory (also works as ?team=PIN in the link)'],
   ['ALLOW_CNG_CASH', 'TRUE', 'TRUE = Department Fleet may pay Cash for CNG only; FALSE = Indent only'],
   ['Coordinator_WhatsApp', '91XXXXXXXXXX', 'WhatsApp number(s) for Indent in Advance, e.g. 9876543210; separate several with commas']
 ];
@@ -67,6 +87,7 @@ const FOLDER_PROPS = {
 };
 
 const KIND_SHEET = { dept: SH.DEPT, supp: SH.SUPP, pers: SH.PERS };
+const KIND_LOG = { dept: SH.DEPT_LOG, supp: SH.SUPP_LOG, pers: SH.PERS_LOG };
 
 // ====== ACCESS CODE (kept in Script Properties, never in this code) ======
 // Script Properties needed: ACCESS_CODE (what users type once per phone) and TOKEN_SALT (long random text).
@@ -134,7 +155,7 @@ const API_ = {
   unlockApp: function (a) { return unlockApp(a[0], a[1]); },
   getAppData: function (a) { return getAppData(a[0]); },
   verifyAdminPin: function (a) { return verifyAdminPin(a[0], a[1]); },
-  getVehiclePhoto: function (a) { return getVehiclePhoto(a[0], a[1], a[2]); },
+  getVehiclePhoto: function (a) { return getVehiclePhoto(a[0], a[1], a[2], a[3]); },
   getVehicleDocuments: function (a) { return getVehicleDocuments(a[0], a[1], a[2], a[3]); },
   addDeptVehicle: function (a) { return addDeptVehicle(a[0], a[1]); },
   addSupportiveVehicle: function (a) { return addSupportiveVehicle(a[0], a[1]); },
@@ -144,7 +165,11 @@ const API_ = {
   submitSupportiveLog: function (a) { return submitSupportiveLog(a[0], a[1]); },
   submitPersonalLog: function (a) { return submitPersonalLog(a[0], a[1]); },
   updateVehicleFiles: function (a) { return updateVehicleFiles(a[0], a[1], a[2], a[3], a[4]); },
-  logIndentRequest: function (a) { return logIndentRequest(a[0], a[1]); }
+  logIndentRequest: function (a) { return logIndentRequest(a[0], a[1]); },
+  verifyTeamPin: function (a) { return verifyTeamPin(a[0], a[1]); },
+  unlockVehicleDocs: function (a) { return unlockVehicleDocs(a[0], a[1], a[2], a[3], a[4]); },
+  getVehicleAdmin: function (a) { return getVehicleAdmin(a[0], a[1], a[2], a[3]); },
+  updateOdometer: function (a) { return updateOdometer(a[0], a[1], a[2], a[3]); }
 };
 
 function doPost(e) {
@@ -201,6 +226,10 @@ function sheet_(name) {
   const ss = ss_();
   let sh = ss.getSheetByName(name);
   let created = false;
+  if (!sh && LEGACY_NAMES[name]) {
+    const old = ss.getSheetByName(LEGACY_NAMES[name]);
+    if (old) { old.setName(name); sh = old; }
+  }
   if (!sh) { sh = ss.insertSheet(name); created = true; }
 
   const want = HEADERS[name];
@@ -287,7 +316,6 @@ function settings_() {
 
 // ====== GENERAL HELPERS ======
 function now_() { return new Date(); }
-function todayDDMM_() { return Utilities.formatDate(new Date(), TIMEZONE, 'ddMM'); }
 function normId_(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function last4_(number) { return String(number || '').replace(/\D/g, '').slice(-4); }
 function truthy_(v) { return v === true || /^(on|true|yes|1)$/i.test(String(v || '')); }
@@ -328,6 +356,23 @@ function findVehicle_(kind, vid) {
   return readRows_(name).filter(function (r) { return String(r.Vehicle_ID).toUpperCase() === id; })[0] || null;
 }
 
+/** 'Petrol + CNG' / ['Petrol','CNG'] -> ['Petrol','CNG'] (known fuels only, fixed order). */
+function fuels_(v) {
+  const parts = (Array.isArray(v) ? v : String(v || '').split(/\s*[+,\/&]\s*|\s+and\s+/i))
+    .map(function (s) { return String(s).trim().toLowerCase(); });
+  return FUELS.filter(function (f) { return parts.indexOf(f.toLowerCase()) > -1; });
+}
+function fuelText_(v, label, required) {
+  const list = fuels_(v);
+  if (!list.length && required) throw new Error('Choose at least one ' + label + '.');
+  return list.join(' + ');
+}
+/** Fuel used on a trip or indent must be one of the vehicle's registered fuels (if any are registered). */
+function checkVehicleFuel_(v, fuel) {
+  const reg = fuels_(v.Fuel_Type).filter(function (f) { return f !== 'Electric'; });
+  if (reg.length && reg.indexOf(fuel) === -1) throw new Error('This vehicle is registered for ' + reg.join(' / ') + ' only.');
+}
+
 function publicVehicle_(kind, r) {
   return {
     kind: kind,
@@ -336,6 +381,7 @@ function publicVehicle_(kind, r) {
     name: String(r.Vehicle_Name || ''),
     type: String(r.Vehicle_Type || ''),
     fuel: String(r.Fuel_Type || ''),
+    fuels: fuels_(r.Fuel_Type),
     owner: String(r.Owner_Name || ''),
     odometer: r.Current_Odometer_KM === '' || r.Current_Odometer_KM === undefined ? '' : Number(r.Current_Odometer_KM),
     lastEnd: r.Last_Ending_KM === '' || r.Last_Ending_KM === undefined ? '' : Number(r.Last_Ending_KM),
@@ -415,23 +461,42 @@ function getAppData(auth) {
 
 function verifyAdminPin(auth, pin) {
   requireAuth_(auth);
-  return checkAdminPin_(pin);
+  return checkAdminPin_(pin, auth);
 }
 
-function checkAdminPin_(pin) {
-  const expected = String(settings_().ADMIN_PIN || '2026').trim();
-  if (String(pin || '').trim() !== expected) throw new Error('Incorrect admin PIN.');
+function pinCheck_(key, pin, cacheKey) {
+  const expected = String(settings_()[key] || '').trim();
+  if (!expected) throw new Error('PIN not set up yet. Ask the admin.');
+  const cache = CacheService.getScriptCache();
+  const tries = Number(cache.get(cacheKey) || 0);
+  if (tries >= PIN_MAX_ATTEMPTS) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
+  if (String(pin || '').trim() !== expected) {
+    cache.put(cacheKey, String(tries + 1), PIN_LOCK_SECONDS);
+    throw new Error('Incorrect PIN.');
+  }
+  cache.remove(cacheKey);
   return true;
+}
+function checkAdminPin_(pin, auth) { return pinCheck_('ADMIN_PIN', pin, 'admin_' + ((auth && auth.device) || 'x')); }
+function teamPinOk_(pin, auth) { return pinCheck_('Team_PIN', pin, 'team_' + ((auth && auth.device) || 'x')); }
+
+function verifyTeamPin(auth, pin) {
+  requireAuth_(auth);
+  return teamPinOk_(pin, auth);
 }
 
 /** Returns a data: URL for the vehicle photo, or '' if none. */
-function getVehiclePhoto(auth, kind, vid) {
+function getVehiclePhoto(auth, kind, vid, size) {
   requireAuth_(auth);
   const v = findVehicle_(kind, vid);
   if (!v) throw new Error('Vehicle not found.');
   const id = fileIdFromUrl_(v.Photo_URL);
   if (!id) return '';
   const file = DriveApp.getFileById(id);
+  if (size === 'thumb') {
+    const t = file.getThumbnail();
+    if (t) return 'data:' + (t.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(t.getBytes());
+  }
   let blob = file.getBlob();
   if (blob.getBytes().length > 4 * 1024 * 1024) {
     const thumb = file.getThumbnail();
@@ -440,40 +505,131 @@ function getVehiclePhoto(auth, kind, vid) {
   return 'data:' + (blob.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes());
 }
 
-/**
- * Document access.
- *  - dept / supp: today's DDMM PIN
- *  - pers: last 4 digits of the vehicle number
- */
-function getVehicleDocuments(auth, kind, vid, pin) {
+// ====== DOCUMENTS ======
+// Rows in Vehicle_Documents (one per file). Older vehicles only had Document_URLs: those files are
+// copied into Vehicle_Documents the first time the vehicle's documents are needed (type guessed from the name).
+
+function expiryIso_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TIMEZONE, 'yyyy-MM-dd');
+  const s = String(v || '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);           // 24/03/2027 (day first)
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return '';
+}
+
+function guessDocType_(name) {
+  const n = String(name || '').toLowerCase();
+  if (/insur/.test(n)) return 'Insurance';
+  if (/puc|pollut|emission/.test(n)) return 'Pollution / PUC';
+  if (/\brc\b|registration|r\.c/.test(n)) return 'RC';
+  if (/fitness/.test(n)) return 'Fitness';
+  if (/permit/.test(n)) return 'Permit';
+  return '';
+}
+
+function docRows_(kind, v) {
+  const cat = KIND_LABEL[kind], id = String(v.Vehicle_ID).toUpperCase();
+  return readRows_(SH.DOCS).filter(function (r) {
+    return String(r.Vehicle_ID).toUpperCase() === id && String(r.Category) === cat;
+  });
+}
+
+/** Copies Document_URLs links that are not yet in Vehicle_Documents. */
+function migrateDocs_(kind, v) {
+  const have = docRows_(kind, v).map(function (r) { return fileIdFromUrl_(r.File_URL); });
+  String(v.Document_URLs || '').split(/[\n,]+/).map(function (s) { return s.trim(); }).filter(String).forEach(function (u) {
+    const fid = fileIdFromUrl_(u);
+    if (!fid || have.indexOf(fid) > -1) return;
+    let type = '';
+    try { type = guessDocType_(DriveApp.getFileById(fid).getName()); } catch (e) { /* keep blank */ }
+    appendRow_(SH.DOCS, { Vehicle_Number: v.Vehicle_Number, Category: KIND_LABEL[kind], Doc_Type: type, Expiry_Date: '',
+      File_URL: u, Vehicle_ID: v.Vehicle_ID, Added_On: now_() });
+    have.push(fid);
+  });
+}
+
+/** Saves uploaded documents [{name,mimeType,data,docType,expiry}] and records each one. Returns the new links. */
+function addDocs_(kind, v, docs) {
+  return (docs || []).filter(function (f) { return f && f.data; }).map(function (f) {
+    const type = DOC_TYPES.indexOf(f.docType) > -1 ? f.docType : (guessDocType_(f.name) || 'Other');
+    const url = saveFile_(f, 'docs', v.Vehicle_ID + '_' + type.replace(/\W+/g, ''));
+    appendRow_(SH.DOCS, { Vehicle_Number: v.Vehicle_Number, Category: KIND_LABEL[kind], Doc_Type: type,
+      Expiry_Date: expiryIso_(f.expiry), File_URL: url, Vehicle_ID: v.Vehicle_ID, Added_On: now_() });
+    return url;
+  });
+}
+
+// ---- Document access ----
+// Documents open with: the Team PIN (Department Fleet and Personal Vehicles only), or a pass for ONE vehicle
+// given when someone taps "Driving Now" (name + phone logged) or submits a trip for that vehicle.
+function docDay_(offset) { return Utilities.formatDate(new Date(Date.now() - offset * 86400000), TIMEZONE, 'yyyyMMdd'); }
+function makeGrant_(auth, kind, vid, day) {
+  const s = authSecrets_();
+  const sig = Utilities.computeHmacSha256Signature(['docs', auth.device, kind, String(vid).toUpperCase(), day].join('|'), s.salt);
+  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
+}
+function grantOk_(auth, kind, vid, grant) {
+  if (!grant) return false;
+  return [0, 1].some(function (d) { return makeGrant_(auth, kind, vid, docDay_(d)) === String(grant); }); // today or yesterday
+}
+function issueGrant_(auth, kind, v, name, phone, source) {
+  appendRow_(SH.DOC_LOG, { Timestamp: now_(), Name: name, Phone: phone, Vehicle_Number: v.Vehicle_Number,
+    Category: KIND_LABEL[kind], Source: source });
+  return makeGrant_(auth, kind, v.Vehicle_ID, docDay_(0));
+}
+
+/** "Driving Now — Unlock Vehicle Docs": logs Name, Phone, Vehicle, time; unlocks this vehicle only. */
+function unlockVehicleDocs(auth, kind, vid, name, phone) {
   requireAuth_(auth);
   const v = findVehicle_(kind, vid);
   if (!v) throw new Error('Vehicle not found.');
+  const nm = reqStr_(name, 'Name').slice(0, 80);
+  const ph = String(phone || '').replace(/\D/g, '');
+  if (ph.length < 10 || ph.length > 13) throw new Error('Enter a valid phone number.');
+  return withLock_(function () { return issueGrant_(auth, kind, v, nm, ph, 'Driving Now'); });
+}
 
-  const cache = CacheService.getScriptCache();
-  const key = 'pin_' + kind + '_' + String(v.Vehicle_ID);
-  const tries = Number(cache.get(key) || 0);
-  if (tries >= PIN_MAX_ATTEMPTS) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
+/** Returns the vehicle's documents as image/PDF data for the in-app viewer (no links, no file names). */
+function getVehicleDocuments(auth, kind, vid, access) {
+  requireAuth_(auth);
+  access = access || {};
+  const v = findVehicle_(kind, vid);
+  if (!v) throw new Error('Vehicle not found.');
+  let ok = grantOk_(auth, kind, v.Vehicle_ID, access.grant);
+  if (!ok && access.teamPin && (kind === 'dept' || kind === 'supp')) ok = teamPinOk_(access.teamPin, auth);
+  if (!ok) throw new Error('LOCKED: Tap Driving Now to open this vehicle\'s documents.');
 
-  const expected = kind === 'pers' ? last4_(v.Vehicle_Number || v.Vehicle_ID) : todayDDMM_();
-  if (String(pin || '').trim() !== expected) {
-    cache.put(key, String(tries + 1), PIN_LOCK_SECONDS);
-    throw new Error('Incorrect PIN.');
-  }
-  cache.remove(key);
-
-  const urls = String(v.Document_URLs || '').split(/[\n,]+/).map(function (s) { return s.trim(); }).filter(String);
-  return urls.map(function (u) {
-    const id = fileIdFromUrl_(u);
+  withLock_(function () { migrateDocs_(kind, v); });
+  const order = DOC_TYPES.concat(['']);
+  return docRows_(kind, v).sort(function (a, b) {
+    return order.indexOf(String(a.Doc_Type)) - order.indexOf(String(b.Doc_Type));
+  }).map(function (r) {
+    const out = { docType: String(r.Doc_Type || 'Document'), expiry: expiryIso_(r.Expiry_Date), mimeType: '', data: '' };
     try {
-      const f = DriveApp.getFileById(id);
-      const out = { name: f.getName(), mimeType: f.getMimeType(), url: f.getUrl(), data: '' };
+      const f = DriveApp.getFileById(fileIdFromUrl_(r.File_URL));
+      out.mimeType = f.getMimeType();
       if (f.getSize() <= MAX_FILE_BYTES) out.data = Utilities.base64Encode(f.getBlob().getBytes());
-      return out;
-    } catch (e) {
-      return { name: 'Unavailable file', mimeType: '', url: u, data: '', error: 'Could not open this file.' };
-    }
+      else out.error = 'This document is too large to show.';
+    } catch (e) { out.error = 'This document could not be opened.'; }
+    return out;
   });
+}
+
+/** Admin: current fuels and document list (type + expiry) for the Edit screen. */
+function getVehicleAdmin(auth, kind, vid, pin) {
+  requireAuth_(auth);
+  checkAdminPin_(pin, auth);
+  const v = findVehicle_(kind, vid);
+  if (!v) throw new Error('Vehicle not found.');
+  withLock_(function () { migrateDocs_(kind, v); });
+  return {
+    fuels: fuels_(v.Fuel_Type),
+    docs: docRows_(kind, v).map(function (r) {
+      return { row: r._row, docType: String(r.Doc_Type || ''), expiry: expiryIso_(r.Expiry_Date) };
+    })
+  };
 }
 
 // ---------- Add vehicles ----------
@@ -481,18 +637,20 @@ function getVehicleDocuments(auth, kind, vid, pin) {
 function addDeptVehicle(auth, p) {
   requireAuth_(auth);
   p = p || {};
-  checkAdminPin_(p.adminPin);
+  checkAdminPin_(p.adminPin, auth);
   return withLock_(function () {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
     const id = normId_(number);
     if (!id) throw new Error('Vehicle number is invalid.');
     if (findVehicle_('dept', id)) throw new Error('A department vehicle with this number already exists.');
     const odo = reqNum_(p.odometer, 'Current odometer (KM)', 0);
+    const fuel = fuelText_(p.fuelTypes || p.fuelType, 'fuel type', true);
     const photo = p.photo ? saveFile_(p.photo, 'photo', id) : '';
-    const docs = saveFiles_(p.documents, 'docs', id);
+    const v = { Vehicle_ID: id, Vehicle_Number: number };
+    const docs = addDocs_('dept', v, p.documents).join('\n');
     appendRow_(SH.DEPT, {
       Vehicle_ID: id, Vehicle_Number: number, Vehicle_Name: optStr_(p.vehicleName),
-      Vehicle_Type: optStr_(p.vehicleType), Fuel_Type: reqStr_(p.fuelType, 'Fuel type'),
+      Vehicle_Type: optStr_(p.vehicleType), Fuel_Type: fuel,
       Current_Odometer_KM: odo, Status: 'Active', Photo_URL: photo, Document_URLs: docs,
       QR_Link: HOSTED_URL + '?mode=dept&vid=' + encodeURIComponent(id),
       Added_On: now_(), Last_Updated: now_()
@@ -501,19 +659,22 @@ function addDeptVehicle(auth, p) {
   });
 }
 
+/** Personal Vehicles (staff / supportive) — admin PIN. */
 function addSupportiveVehicle(auth, p) {
   requireAuth_(auth);
   p = p || {};
+  checkAdminPin_(p.adminPin, auth);
   return withLock_(function () {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
     const id = normId_(number);
     if (!id) throw new Error('Vehicle number is invalid.');
-    if (findVehicle_('supp', id)) throw new Error('A supportive vehicle with this number already exists.');
+    if (findVehicle_('supp', id)) throw new Error('This vehicle is already in Personal Vehicles.');
+    const fuel = fuelText_(p.fuelTypes || p.fuelType, 'fuel type', true);
     const photo = p.photo ? saveFile_(p.photo, 'photo', id) : '';
-    const docs = saveFiles_(p.documents, 'docs', id);
+    const docs = addDocs_('supp', { Vehicle_ID: id, Vehicle_Number: number }, p.documents).join('\n');
     appendRow_(SH.SUPP, {
       Vehicle_ID: id, Vehicle_Number: number, Vehicle_Name: optStr_(p.vehicleName),
-      Owner_Name: optStr_(p.ownerName), Fuel_Type: reqStr_(p.fuelType, 'Fuel type'),
+      Owner_Name: reqStr_(p.ownerName, 'In-charge / owner name'), Phone: optStr_(p.phone), Fuel_Type: fuel,
       Last_Ending_KM: optNum_(p.odometer, 'Current odometer'), Status: 'Active',
       Photo_URL: photo, Document_URLs: docs, Added_On: now_(), Last_Updated: now_()
     });
@@ -528,19 +689,17 @@ function addPersonalVehicle(auth, p) {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
     const id = normId_(number);
     if (!id) throw new Error('Vehicle number is invalid.');
-    if (!last4_(number)) throw new Error('Vehicle number must contain digits (used as the document PIN).');
-    if (findVehicle_('pers', id)) throw new Error('This personal vehicle is already registered.');
+    if (findVehicle_('pers', id)) throw new Error('This vehicle is already registered.');
+    const fuel = fuelText_(p.fuelTypes || p.fuelType, 'fuel type', false);
     const photo = p.photo ? saveFile_(p.photo, 'photo', id) : '';
-    const docs = saveFiles_(p.documents, 'docs', id);
+    const docs = addDocs_('pers', { Vehicle_ID: id, Vehicle_Number: number }, p.documents).join('\n');
     appendRow_(SH.PERS, {
       Vehicle_ID: id, Vehicle_Number: number, Owner_Name: reqStr_(p.ownerName, 'Owner name'),
-      Phone: optStr_(p.phone), Vehicle_Type: optStr_(p.vehicleType), Fuel_Type: optStr_(p.fuelType),
+      Phone: optStr_(p.phone), Vehicle_Type: optStr_(p.vehicleType), Fuel_Type: fuel,
       Last_Ending_KM: optNum_(p.odometer, 'Current odometer'), Status: 'Running',
       Photo_URL: photo, Document_URLs: docs, Added_On: now_(), Last_Updated: now_()
     });
-    const v = publicVehicle_('pers', findVehicle_('pers', id));
-    v.docPin = last4_(number);
-    return v;
+    return publicVehicle_('pers', findVehicle_('pers', id));
   });
 }
 
@@ -560,9 +719,10 @@ function setPersonalStatus(auth, vid, status) {
  * Department & Supportive: litres only (no amount). Indent only; Cash allowed only for CNG in
  * Dept Fleet when ALLOW_CNG_CASH = TRUE. Fuel_Amount column is kept for older rows only.
  */
-function deptFuel_(p, allowCngCash) {
+function deptFuel_(p, allowCngCash, v) {
   if (!truthy_(p.fuelFilled)) return { Fuel_Filled: 'No' };
   const type = reqStr_(p.fuelType, 'Fuel type');
+  if (v) checkVehicleFuel_(v, type);
   const mode = optStr_(p.paymentMode) || 'Indent';
   const out = {
     Fuel_Filled: 'Yes', Fuel_Type: type, Payment_Mode: mode,
@@ -590,22 +750,33 @@ function submitDeptLog(auth, p) {
     const v = findVehicle_('dept', p.vid);
     if (!v) throw new Error('Department vehicle not found.');
     if (String(v.Status) === 'Inactive') throw new Error('This vehicle is marked Inactive.');
-    const start = Number(v.Current_Odometer_KM) || 0;
+    const name = reqStr_(p.driverName, 'Name');
+    const saved = Number(v.Current_Odometer_KM) || 0;
+    let start = saved;
+    // "Update" under Starting KM: corrected odometer reading sent with the trip.
+    if (optStr_(p.startOverride) !== '') start = reqNum_(p.startOverride, 'Starting KM', 0);
     const end = reqNum_(p.endingKm, 'Ending KM', 0);
     if (end <= start) {
-      throw new Error('Ending KM (' + end + ') must be greater than the current odometer (' + start + ' km).');
+      throw new Error('Ending KM (' + end + ') must be greater than the Starting KM (' + start + ' km).');
     }
     const row = {
       Timestamp: now_(), Log_ID: logId_('D'), Vehicle_ID: v.Vehicle_ID, Vehicle_Number: v.Vehicle_Number,
-      Driver_Name: reqStr_(p.driverName, 'Driver name'), Trip_Date: reqStr_(p.tripDate, 'Date'),
+      Driver_Name: name, Trip_Date: reqStr_(p.tripDate, 'Date'),
       Starting_KM: start, Ending_KM: end, Total_KM: end - start,
-      Purpose: reqStr_(p.purpose, 'Purpose'), From_Location: optStr_(p.fromLocation), To_Location: optStr_(p.toLocation),
+      Purpose: reqStr_(p.purpose, 'Purpose'), From_Location: reqStr_(p.fromLocation, 'From'),
+      To_Location: reqStr_(p.toLocation, 'To (all places visited)'),
       Remarks: optStr_(p.remarks), Submitted_By: userEmail_()
     };
-    Object.assign(row, deptFuel_(p, allowCngCash));
+    if (start !== saved) {
+      row.Odometer_Corrected_From = saved;
+      appendRow_(SH.ODO, { Timestamp: now_(), Vehicle_Number: v.Vehicle_Number, Old_KM: saved, New_KM: start,
+        Name: name, Source: 'Corrected with trip' });
+    }
+    Object.assign(row, deptFuel_(p, allowCngCash, v));
     appendRow_(SH.DEPT_LOG, row);
     updateFields_(SH.DEPT, v._row, { Current_Odometer_KM: end, Last_Updated: now_() });
-    return { logId: row.Log_ID, totalKm: end - start, newOdometer: end };
+    const grant = issueGrant_(auth, 'dept', v, name, '', 'Trip log');
+    return { logId: row.Log_ID, totalKm: end - start, newOdometer: end, docGrant: grant };
   });
 }
 
@@ -614,22 +785,25 @@ function submitSupportiveLog(auth, p) {
   p = p || {};
   return withLock_(function () {
     const v = findVehicle_('supp', p.vid);
-    if (!v) throw new Error('Supportive vehicle not found.');
+    if (!v) throw new Error('Vehicle not found in Personal Vehicles.');
     const start = reqNum_(p.startingKm, 'Starting KM', 0);
     const end = reqNum_(p.endingKm, 'Ending KM', 0);
     if (end <= start) throw new Error('Ending KM must be greater than Starting KM.');
-    p.paymentMode = 'Indent'; // supportive vehicles: Indent only
+    p.paymentMode = 'Indent'; // staff / supportive vehicles: Indent only
+    const name = reqStr_(p.driverName, 'Name');
     const row = {
       Timestamp: now_(), Log_ID: logId_('S'), Vehicle_ID: v.Vehicle_ID, Vehicle_Number: v.Vehicle_Number,
-      Driver_Name: reqStr_(p.driverName, 'Driver name'), Trip_Date: reqStr_(p.tripDate, 'Date'),
+      Driver_Name: name, Trip_Date: reqStr_(p.tripDate, 'Date'),
       Starting_KM: start, Ending_KM: end, Total_KM: end - start,
-      Purpose: reqStr_(p.purpose, 'Purpose'), From_Location: optStr_(p.fromLocation), To_Location: optStr_(p.toLocation),
+      Purpose: reqStr_(p.purpose, 'Purpose'), From_Location: reqStr_(p.fromLocation, 'From'),
+      To_Location: reqStr_(p.toLocation, 'To (all places visited)'),
       Remarks: optStr_(p.remarks), Submitted_By: userEmail_()
     };
-    Object.assign(row, deptFuel_(p, false));
+    Object.assign(row, deptFuel_(p, false, v));
     appendRow_(SH.SUPP_LOG, row);
     updateFields_(SH.SUPP, v._row, { Last_Ending_KM: end, Last_Updated: now_() });
-    return { logId: row.Log_ID, totalKm: end - start, lastEnd: end };
+    const grant = issueGrant_(auth, 'supp', v, name, optStr_(v.Phone), 'Trip log');
+    return { logId: row.Log_ID, totalKm: end - start, lastEnd: end, docGrant: grant };
   });
 }
 
@@ -638,7 +812,7 @@ function submitPersonalLog(auth, p) {
   p = p || {};
   return withLock_(function () {
     const v = findVehicle_('pers', p.vid);
-    if (!v) throw new Error('Personal vehicle not found.');
+    if (!v) throw new Error('Vehicle not found.');
     if (String(v.Status || 'Running') !== 'Running') throw new Error('This vehicle is Inactive. Mark it Running first.');
     // KM: either typed (Starting + Ending KM) OR two clear odometer photos (numbers then left blank).
     const mode = p.kmMode === 'photos' ? 'photos' : 'manual';
@@ -651,7 +825,7 @@ function submitPersonalLog(auth, p) {
 
     const row = {
       Timestamp: now_(), Log_ID: logId_('P'), Vehicle_ID: v.Vehicle_ID, Vehicle_Number: v.Vehicle_Number,
-      Owner_Name: v.Owner_Name, Driver_Name: reqStr_(p.driverName, 'Driver name'), Owner_Phone: optStr_(v.Phone),
+      Owner_Name: v.Owner_Name, Driver_Name: reqStr_(p.driverName, 'Name'), Owner_Phone: optStr_(v.Phone),
       Trip_Date: reqStr_(p.tripDate, 'Date'),
       Starting_KM: start, Ending_KM: end, Total_KM: mode === 'manual' ? end - start : '',
       Purpose: reqStr_(p.purpose, 'Purpose'), From_Location: optStr_(p.fromLocation), To_Location: optStr_(p.toLocation),
@@ -678,53 +852,63 @@ function submitPersonalLog(auth, p) {
     const upd = { Last_Updated: now_() };
     if (mode === 'manual') upd.Last_Ending_KM = end;
     updateFields_(SH.PERS, v._row, upd);
-    return { logId: row.Log_ID, mode: mode, totalKm: row.Total_KM, lastEnd: mode === 'manual' ? end : v.Last_Ending_KM };
+    const grant = issueGrant_(auth, 'pers', v, row.Driver_Name, optStr_(v.Phone), 'Trip log');
+    return { logId: row.Log_ID, mode: mode, totalKm: row.Total_KM, lastEnd: mode === 'manual' ? end : v.Last_Ending_KM, docGrant: grant };
   });
 }
 
-// ---------- Edit vehicle photo / documents ----------
+// ---------- Edit vehicle (admin PIN) ----------
 /**
- * Replace the vehicle photo and/or add more documents. PIN by category:
- *  - dept: admin PIN (Settings ADMIN_PIN)
- *  - supp: today's DDMM PIN
- *  - pers: last 4 digits of the vehicle number
- * The old photo file stays in Drive; only the link in the Sheet changes.
+ * p = { photo, documents:[{name,mimeType,data,docType,expiry}], fuelTypes:[...], docUpdates:[{row,docType,expiry}] }
+ * Replaces the photo, adds documents, changes fuel types, and fixes type / expiry of existing documents.
+ * Old photo files stay in Drive; only the link in the Sheet changes.
  */
 function updateVehicleFiles(auth, kind, vid, pin, p) {
   requireAuth_(auth);
   p = p || {};
+  checkAdminPin_(pin, auth);
   const hasPhoto = !!(p.photo && p.photo.data);
-  const docs = (p.documents || []).filter(function (f) { return f && f.data; });
-  if (!hasPhoto && !docs.length) throw new Error('Choose a new photo or at least one document.');
   if (hasPhoto) reqImage_(p.photo, 'Vehicle photo');
 
   return withLock_(function () {
     const v = findVehicle_(kind, vid);
     if (!v) throw new Error('Vehicle not found.');
-
-    const cache = CacheService.getScriptCache();
-    const key = 'edit_' + kind + '_' + String(v.Vehicle_ID);
-    const tries = Number(cache.get(key) || 0);
-    if (tries >= PIN_MAX_ATTEMPTS) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
-    let ok;
-    if (kind === 'dept') ok = String(pin || '').trim() === String(settings_().ADMIN_PIN || '2026').trim();
-    else if (kind === 'supp') ok = String(pin || '').trim() === todayDDMM_();
-    else ok = String(pin || '').trim() === last4_(v.Vehicle_Number || v.Vehicle_ID);
-    if (!ok) {
-      cache.put(key, String(tries + 1), PIN_LOCK_SECONDS);
-      throw new Error('Incorrect PIN.');
-    }
-    cache.remove(key);
-
     const upd = { Last_Updated: now_() };
     if (hasPhoto) upd.Photo_URL = saveFile_(p.photo, 'photo', v.Vehicle_ID);
-    if (docs.length) {
-      const added = saveFiles_(docs, 'docs', v.Vehicle_ID);
+    if (p.fuelTypes) upd.Fuel_Type = fuelText_(p.fuelTypes, 'fuel type', kind !== 'pers');
+    const added = addDocs_(kind, v, p.documents);
+    if (added.length) {
       const old = String(v.Document_URLs || '').trim();
-      upd.Document_URLs = old ? old + '\n' + added : added;
+      upd.Document_URLs = (old ? old + '\n' : '') + added.join('\n');
     }
+    // Type / expiry of existing documents (rows must belong to this vehicle)
+    const mine = docRows_(kind, v).map(function (r) { return r._row; });
+    (p.docUpdates || []).forEach(function (d) {
+      if (mine.indexOf(Number(d.row)) === -1) return;
+      updateFields_(SH.DOCS, Number(d.row), {
+        Doc_Type: DOC_TYPES.indexOf(d.docType) > -1 ? d.docType : '',
+        Expiry_Date: expiryIso_(d.expiry)
+      });
+    });
     updateFields_(KIND_SHEET[kind], v._row, upd);
     return publicVehicle_(kind, findVehicle_(kind, vid));
+  });
+}
+
+// ---------- Odometer "Update" (Department Fleet) ----------
+function updateOdometer(auth, vid, km, name) {
+  requireAuth_(auth);
+  const n = reqNum_(km, 'Odometer reading', 0);
+  return withLock_(function () {
+    const v = findVehicle_('dept', vid);
+    if (!v) throw new Error('Vehicle not found.');
+    const old = Number(v.Current_Odometer_KM) || 0;
+    if (n !== old) {
+      appendRow_(SH.ODO, { Timestamp: now_(), Vehicle_Number: v.Vehicle_Number, Old_KM: old, New_KM: n,
+        Name: optStr_(name), Source: 'Update' });
+      updateFields_(SH.DEPT, v._row, { Current_Odometer_KM: n, Last_Updated: now_() });
+    }
+    return n;
   });
 }
 
@@ -737,6 +921,7 @@ function logIndentRequest(auth, p) {
   if (!v) throw new Error('Vehicle not found.');
   const fuel = reqStr_(p.fuelType, 'Fuel type');
   if (['Petrol', 'Diesel', 'CNG'].indexOf(fuel) === -1) throw new Error('Invalid fuel type.');
+  checkVehicleFuel_(v, fuel);
   const litres = reqNum_(p.litres, 'Litres required', 0.01);
   const needed = optStr_(p.neededOn);
   if (needed && !/^\d{4}-\d{2}-\d{2}$/.test(needed)) throw new Error('Invalid date.');
