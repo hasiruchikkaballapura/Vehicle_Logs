@@ -112,6 +112,9 @@
     .choice span { display:block; font-size:13px; color:var(--muted); line-height:1.4; }
     .choice.active, .choice:hover { border-color:var(--g); }
     .choice.active { background:var(--g2); }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .chip { border:1px solid #c5d3ca; background:#fff; color:var(--ink); border-radius:16px; padding:6px 12px; font-size:14px; cursor:pointer; }
+    .chip.on { border-color:var(--g); background:var(--g2); color:var(--g); font-weight:600; }
     .qrwrap { display:flex; justify-content:center; margin:12px 0; }
     @media (max-width:480px) { .row2 { grid-template-columns:1fr; } .cat { min-height:130px; } }
     @media print { body * { visibility:hidden; } #modal, #modal * { visibility:visible; } #modal { position:absolute; inset:0; background:#fff; } .modal-close, .noprint { display:none; } }
@@ -326,7 +329,7 @@
           <div><label>Ending KM <span class="req">*</span></label><input name="endingKm" id="qEnd" type="number" inputmode="numeric" min="0" step="any" required></div>
         </div>
         <div id="qTotal" class="total">Total KM: —</div>
-        <label>Purpose / activity <span class="req">*</span></label><input name="purpose" required>
+        <label>Purpose / Activity <span class="req">*</span></label><input name="purpose" required>
         <label class="check"><input type="checkbox" name="fuelFilled" id="qFuel"> Fuel filled on this trip</label>
         <div id="qFuelBox" class="subbox hidden">
           <label>Total amount (₹) <span class="req">*</span></label><input name="fuelAmount" id="qAmt" type="number" inputmode="decimal" min="1" step="any">
@@ -755,6 +758,7 @@
     var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return iso;
     return m[3] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1];
   }
+  var INDENT_CHOICES = ['Hasiru Shaale', 'School Visit'];
   function openIndent(v) {
     var nums = DATA.coordinators || [], fl = liquidFuels(v);
     // One registered fuel: shown as text. Several: a dropdown with only those fuels.
@@ -769,13 +773,14 @@
       '<label>Fuel type</label>' + fuelField +
       '<div class="row2"><div><label>Litres required <span class="req">*</span></label><input id="indLitres" type="number" inputmode="decimal" min="0" step="any"></div>' +
       '<div><label>Needed on</label><input id="indDate" type="date" value="' + tomorrow() + '"></div></div>' +
-      '<label>Project / Note (optional)</label><input id="indNote" placeholder="e.g. Tree planting at Kolar">' +
+      '<label>Project / Purpose / Note (optional)</label><input id="indNote" placeholder="Type here or pick below" maxlength="200">' +
+      '<div class="chips" id="indChips">' + INDENT_CHOICES.map(function (t) { return '<button type="button" class="chip">' + esc(t) + '</button>'; }).join('') + '</div>' +
       '<div id="indBtns"></div><p class="hint" id="indMsg" style="color:#b3261e"></p>');
     function message() {
       var lines = ['*Fuel Indent Request – Environmental Outreach*', '', 'Vehicle No: ' + v.number, 'Fuel Type: ' + $('indFuel').value,
         'Litres Required: ' + $('indLitres').value.trim()];
       if ($('indDate').value) lines.push('Needed On: ' + niceDate($('indDate').value));
-      if ($('indNote').value.trim()) lines.push('Project / Note: ' + $('indNote').value.trim());
+      if ($('indNote').value.trim()) lines.push('Project / Purpose: ' + $('indNote').value.trim());
       return lines.join('\n');
     }
     if (!fl.length) { $('indMsg').textContent = 'Ask the admin to add this vehicle\'s fuel type (Edit).'; return; }
@@ -784,6 +789,18 @@
       return;
     }
     $('indLitres').addEventListener('input', function () { $('indMsg').textContent = ''; });
+    // Quick choices below the blank: tap to fill it (still editable); tap again to clear.
+    function markChips() {
+      var val = $('indNote').value.trim().toLowerCase();
+      $('indChips').querySelectorAll('.chip').forEach(function (b) { b.classList.toggle('on', b.textContent.toLowerCase() === val); });
+    }
+    $('indChips').querySelectorAll('.chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        $('indNote').value = b.classList.contains('on') ? '' : b.textContent;
+        markChips(); $('indNote').focus();
+      });
+    });
+    $('indNote').addEventListener('input', markChips);
     $('indBtns').innerHTML = nums.map(function (n, i) {
       var shown = n.length === 12 && n.indexOf('91') === 0 ? n.slice(2, 7) + ' ' + n.slice(7) : '+' + n;
       return '<a class="wa-btn" href="#" data-i="' + i + '" target="_blank" rel="noopener">Send on WhatsApp' + (nums.length > 1 ? ' to ' + esc(shown) : '') + '</a>';
