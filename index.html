@@ -50,6 +50,10 @@
     .plate { display:inline-block; font-size:20px; font-weight:800; letter-spacing:1px; background:#fffbe6; border:2px solid #222; border-radius:6px; padding:2px 8px; }
     .meta { font-size:14px; color:var(--muted); margin-top:4px; }
     .vc-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .vc-office { text-align:right; margin-top:8px; }
+    .office-btn { background:none; border:1px solid var(--line); color:var(--muted); font-size:12px; padding:5px 12px; border-radius:20px; cursor:pointer; }
+    .office-btn:hover { color:var(--ink); border-color:#b9c9bf; }
+    .office-menu .btn { display:block; width:100%; margin-top:8px; }
     details.card > summary { cursor:pointer; font-weight:700; list-style:none; }
     details.card > summary::-webkit-details-marker { display:none; }
     .vlist .item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); }
@@ -74,7 +78,7 @@
     .kmmode input { width:20px; height:20px; }
     .kmmode label:has(input:checked) { border-color:var(--g); background:var(--g2); }
     .wa-btn { display:block; width:100%; margin-top:10px; padding:12px; border-radius:10px; background:#25d366; color:#fff; font-weight:700; text-align:center; text-decoration:none; font-size:16px; }
-    .dir-btn { display:block; margin:22px auto 0; background:none; border:1px solid var(--line); color:var(--muted); font-size:14px; padding:8px 16px; border-radius:20px; cursor:pointer; }
+    .dir-btn { display:block; margin:22px 0 0 auto; background:none; border:1px solid var(--line); color:var(--muted); font-size:14px; padding:8px 16px; border-radius:20px; cursor:pointer; }
     .dir-btn:hover { color:var(--ink); border-color:#b9c9bf; }
     .quiet { display:inline-block; margin-top:4px; font-size:12px; color:#9aa8a0; cursor:pointer; user-select:none; }
     .quiet:hover { color:var(--muted); }
@@ -611,15 +615,14 @@
       '<div><div class="plate">' + esc(v.number) + '</div><div class="meta">' + meta.join(' · ') + '</div>' +
       '<div class="vc-actions">' +
         (v.kind !== 'pers' ? '<button type="button" class="btn ghost small" data-act="docs">📄 Documents</button>' : '') +
-        '<button type="button" class="btn ghost small" data-act="edit">✏️ Edit' + (v.kind !== 'pers' ? ' photo / documents' : '') + '</button>' +
         '<button type="button" class="btn ghost small" data-act="indent">⛽ Indent in Advance</button>' +
-        (v.kind === 'dept' ? '<button type="button" class="btn ghost small" data-act="qr">▦ QR code</button>' : '') +
-      '</div></div>';
+      '</div>' +
+      '<div class="vc-office"><button type="button" class="office-btn" data-act="office">Office note</button></div>' +
+      '</div>';
     el.classList.remove('hidden');
     var dbtn = el.querySelector('[data-act=docs]'); if (dbtn) dbtn.onclick = function () { openDocs(v, 'Vehicle card'); };
-    el.querySelector('[data-act=edit]').onclick = function () { openEdit(v, el); };
     el.querySelector('[data-act=indent]').onclick = function () { openIndent(v); };
-    var q = el.querySelector('[data-act=qr]'); if (q) q.onclick = function () { showQr(v); };
+    el.querySelector('[data-act=office]').onclick = function () { openOffice(v, el); };
     if (v.hasPhoto) loadPhoto(el, v);
   }
 
@@ -840,6 +843,16 @@
         }
       });
     });
+  }
+
+  // "Office note": one quiet button holding Edit and QR code
+  function openOffice(v, cardEl) {
+    openModal('<h3>Office note — ' + esc(v.number) + '</h3><div class="office-menu">' +
+      '<button type="button" class="btn ghost" id="offEdit">✏️ Edit' + (v.kind !== 'pers' ? ' photo / documents' : '') + '</button>' +
+      (v.kind === 'dept' ? '<button type="button" class="btn ghost" id="offQr">▦ QR code</button>' : '') +
+      '</div>');
+    $('offEdit').onclick = function () { openEdit(v, cardEl); };
+    var q = $('offQr'); if (q) q.onclick = function () { showQr(v); };
   }
 
   function openEdit(v, cardEl) {
