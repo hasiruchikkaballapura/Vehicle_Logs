@@ -115,6 +115,11 @@
     .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
     .chip { border:1px solid #c5d3ca; background:#fff; color:var(--ink); border-radius:16px; padding:6px 12px; font-size:14px; cursor:pointer; }
     .chip.on { border-color:var(--g); background:var(--g2); color:var(--g); font-weight:600; }
+    body.scan .topbar, body.scan #banner { display:none !important; }
+    body.scan { background:#fff; }
+    .scanbox { max-width:320px; margin:22vh auto 0; text-align:center; }
+    .scanbox h3 { font-size:22px; margin:0 0 16px; }
+    .scanbox input { text-align:center; font-size:26px; letter-spacing:6px; }
     .qrwrap { display:flex; justify-content:center; margin:12px 0; }
     @media (max-width:480px) { .row2 { grid-template-columns:1fr; } .cat { min-height:130px; } }
     @media print { body * { visibility:hidden; } #modal, #modal * { visibility:visible; } #modal { position:absolute; inset:0; background:#fff; } .modal-close, .noprint { display:none; } }
@@ -137,6 +142,16 @@
         <input id="lockCode" type="password" autocomplete="off" style="margin-top:12px;text-align:center">
         <button class="btn full" id="lockGo" type="button">Open</button>
         <p class="hint" id="lockMsg" style="color:#b3261e"></p>
+      </div>
+    </section>
+
+    <!-- ================= SCANNED STICKER: PIN page only ================= -->
+    <section id="view-scan" class="view hidden">
+      <div class="scanbox">
+        <h3>Enter PIN</h3>
+        <input id="scanPin" type="password" inputmode="numeric" maxlength="5" autocomplete="off" disabled>
+        <button class="btn full" id="scanGo" type="button" disabled>Open</button>
+        <p class="hint" id="scanMsg" style="color:#b3261e"></p>
       </div>
     </section>
 
@@ -418,6 +433,11 @@
       team: String(q.get('team') || '').trim().slice(0, 20)
     };
   })();
+  // Opened by scanning a sticker: show only the PIN page until the right PIN is entered.
+  INIT.scan = !!INIT.vid && (INIT.mode === 'dept' || INIT.mode === 'staff');
+  var APP_TITLE = document.title;
+  if (INIT.scan) { document.body.classList.add('scan'); document.title = 'Enter PIN'; }
+  var lockedStaffVid = '';
 
   // Session-only access (cleared when this browser tab/session ends)
   function sget(k) { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } }
@@ -482,8 +502,8 @@
   // ---------- Navigation (pure client-side: opens instantly, never waits on the server) ----------
   function go(view) {
     if (!AUTH) view = 'lock';
-    ['lock', 'home', 'dept', 'personal', 'directory'].forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== view); });
-    $('backBtn').classList.toggle('hidden', view === 'home' || view === 'lock');
+    ['lock', 'scan', 'home', 'dept', 'personal', 'directory'].forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== view); });
+    $('backBtn').classList.toggle('hidden', view === 'home' || view === 'lock' || view === 'scan');
     window.scrollTo(0, 0);
   }
   function setTab(tab) {
@@ -912,29 +932,38 @@
 
   function qrUrl(v) { return location.origin + location.pathname + '?mode=dept&vid=' + encodeURIComponent(v.id); }
   function last4(n) { return String(n || '').replace(/\D/g, '').slice(-4); }
+  function vehiclePin(v) { return '0' + last4(v.number); }   // 5 digits: 0 + last 4 of the vehicle number
   // QR code is locked with the vehicle's last 4 digits (no hint shown)
   function showQr(v) {
-    openModal('<h3>Enter PIN</h3><div class="row2"><input id="qrPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">' +
+    openModal('<h3>Enter PIN</h3><div class="row2"><input id="qrPin" type="password" inputmode="numeric" maxlength="5" autocomplete="off">' +
       '<button class="btn" id="qrGo" type="button">Open</button></div><p class="hint" id="qrMsg" style="color:#b3261e"></p>');
     $('qrPin').focus();
     function go2() {
-      if ($('qrPin').value.trim() !== last4(v.number)) { $('qrMsg').textContent = 'Incorrect PIN.'; return; }
+      if ($('qrPin').value.trim() !== vehiclePin(v)) { $('qrMsg').textContent = 'Incorrect PIN.'; return; }
       drawQr(v);
     }
     $('qrGo').onclick = go2;
     $('qrPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') go2(); });
   }
-  // Scanned QR sticker: the vehicle opens only after its last 4 digits (asked once per browser session)
-  function qrScanGate(v) {
-    openModal('<h3>Enter PIN</h3><div class="row2"><input id="qsPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">' +
-      '<button class="btn" id="qsGo" type="button">Open</button></div><p class="hint" id="qsMsg" style="color:#b3261e"></p>');
-    $('qsPin').focus();
-    function go2() {
-      if ($('qsPin').value.trim() !== last4(v.number)) { $('qsMsg').textContent = 'Incorrect PIN.'; return; }
-      sset('qrOk:' + v.id, true); lockedVid = v.id; closeModal(); renderAll();
+  // Scanned sticker: full-page PIN (0 + last 4 digits), asked once per browser session for that vehicle.
+  function scanKind() { return INIT.mode === 'staff' ? 'supp' : 'dept'; }
+  function endScanMode() { document.body.classList.remove('scan'); document.title = APP_TITLE; INIT.scan = false; }
+  function openScanned(v) {
+    sset('qrOk:' + v.kind + ':' + v.id, true);
+    endScanMode();
+    if (v.kind === 'supp') { lockedStaffVid = v.id; go('dept'); setTab('supp'); }
+    else { lockedVid = v.id; go('dept'); setTab('fleet'); }
+    renderAll();
+  }
+  function scanReady(v) {
+    if (sget('qrOk:' + v.kind + ':' + v.id)) return openScanned(v);
+    $('scanPin').disabled = false; $('scanGo').disabled = false; $('scanPin').focus();
+    function check() {
+      if ($('scanPin').value.trim() !== vehiclePin(v)) { $('scanMsg').textContent = 'Incorrect PIN.'; $('scanPin').select(); return; }
+      openScanned(v);
     }
-    $('qsGo').onclick = go2;
-    $('qsPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') go2(); });
+    $('scanGo').onclick = check;
+    $('scanPin').onkeydown = function (e) { if (e.key === 'Enter') check(); };
   }
   function drawQr(v) {
     var url = qrUrl(v);
@@ -960,6 +989,7 @@
     fillSelect($('suppSelect'), DATA.supp, 'No supportive vehicles yet — add one below');
     fillSelect($('persSelect'), DATA.pers.filter(function (v) { return v.status === 'Running'; }), 'No saved vehicles yet — tap Add My Vehicle above');
     if (lockedVid) { $('fleetSelect').value = lockedVid; $('fleetSelect').disabled = true; $('fleetLock').classList.remove('hidden'); }
+    if (lockedStaffVid) { $('suppSelect').value = lockedStaffVid; $('suppSelect').disabled = true; }
     onFleetChange(); onSuppChange(); onPersChange(); renderPersList();
   }
 
@@ -1301,13 +1331,15 @@
     banner('');
     run('getAppData').then(function (d) {
       DATA = d;
-      var qrV = INIT.vid ? findV('dept', INIT.vid) : null;
-      if (INIT.vid && !qrV) banner('QR vehicle "' + esc(INIT.vid) + '" was not found in Dept_Vehicles. Please choose a vehicle manually.');
-      if (qrV && sget('qrOk:' + qrV.id)) lockedVid = qrV.id;   // PIN already entered in this session
       renderAll(); renderDirectory();
-      if (qrV && !lockedVid) qrScanGate(qrV);
+      if (INIT.scan) {
+        var qrV = findV(scanKind(), INIT.vid);
+        if (qrV) scanReady(qrV);
+        else { endScanMode(); go('dept'); setTab(scanKind() === 'supp' ? 'supp' : 'fleet'); banner('This sticker\'s vehicle was not found. Please choose a vehicle from the list.'); }
+      }
     }).catch(function (e) {
       if (!AUTH) return; // lock screen is already showing
+      if (INIT.scan) { $('scanMsg').textContent = 'Could not load. Check your internet and scan again.'; return; }
       ['fleetSelect', 'suppSelect', 'persSelect'].forEach(function (id) { $(id).innerHTML = '<option value="">Could not load vehicles</option>'; });
       banner('Could not load data: ' + esc(errMsg(e)) + ' <button class="btn small" type="button" id="retryBtn">Retry</button>');
       $('retryBtn').onclick = load;
@@ -1336,6 +1368,7 @@
 
   // Deep links: ?mode=dept&vid=XXX, ?mode=staff, ?mode=guest, ?team=PIN
   function start() {
+    if (INIT.scan) { go('scan'); load(); return; }
     if (INIT.mode === 'dept') { go('dept'); setTab('fleet'); }
     else if (INIT.mode === 'staff') { go('dept'); setTab('supp'); }
     else if (INIT.mode === 'guest') { go('personal'); }
