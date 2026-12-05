@@ -427,9 +427,13 @@
     var q = new URLSearchParams(location.search);
     var mode = String(q.get('mode') || '').toLowerCase();
     mode = { supportive: 'staff', personal: 'guest' }[mode] || mode;
+    var vid = q.get('vid') || '';
+    // Short sticker links: ?d=<ID> (Department Fleet) or ?s=<ID> (Personal Vehicles), any letter case.
+    var dId = q.get('d') || q.get('D'), sId = q.get('s') || q.get('S');
+    if (!vid && (dId || sId)) { vid = dId || sId; mode = dId ? 'dept' : 'staff'; }
     return {
       mode: ['dept', 'staff', 'guest'].indexOf(mode) > -1 ? mode : '',
-      vid: String(q.get('vid') || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40),
+      vid: String(vid).toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40),
       team: String(q.get('team') || '').trim().slice(0, 20)
     };
   })();
