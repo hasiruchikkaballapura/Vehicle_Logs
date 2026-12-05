@@ -64,7 +64,8 @@ const HEADERS = {
     'From_Location', 'To_Location', 'Fuel_Filled', 'Fuel_Amount', 'Fuel_Bill_URL', 'Remarks', 'Vehicle_ID', 'Submitted_By'],
   Indent_Requests: ['Timestamp', 'Vehicle_Number', 'Fuel_Type', 'Litres', 'Needed_On', 'Project'],
   // One row per document file. Doc_Type and Expiry_Date can also be typed here directly.
-  Vehicle_Documents: ['Vehicle_Number', 'Category', 'Doc_Type', 'Expiry_Date', 'File_URL', 'Vehicle_ID', 'Added_On'],
+  // A row may have an Expiry_Date but no File_URL yet ("Image not added yet"); the upload later fills that row.
+  Vehicle_Documents: ['Vehicle_Number', 'Category', 'Doc_Type', 'Expiry_Date', 'File_URL', 'Vehicle_ID', 'Added_On', 'Valid_From'],
   Doc_Access_Log: ['Timestamp', 'Name', 'Phone', 'Vehicle_Number', 'Category', 'Source'],
   Odometer_Updates: ['Timestamp', 'Vehicle_Number', 'Old_KM', 'New_KM', 'Name', 'Source']
 };
@@ -518,13 +519,21 @@ function migrateDocs_(kind, v) {
   });
 }
 
-/** Saves uploaded documents [{name,mimeType,data,docType,expiry}] and records each one. Returns the new links. */
+/** Saves uploaded documents [{name,mimeType,data,docType,expiry}] and records each one. Returns the new links.
+ *  If the vehicle already has a row of that type waiting for its image, the image goes into that row. */
 function addDocs_(kind, v, docs) {
   return (docs || []).filter(function (f) { return f && f.data; }).map(function (f) {
     const type = DOC_TYPES.indexOf(f.docType) > -1 ? f.docType : (guessDocType_(f.name) || 'Other');
     const url = saveFile_(f, 'docs', v.Vehicle_ID + '_' + type.replace(/\W+/g, ''));
-    appendRow_(SH.DOCS, { Vehicle_Number: v.Vehicle_Number, Category: KIND_LABEL[kind], Doc_Type: type,
-      Expiry_Date: expiryIso_(f.expiry), File_URL: url, Vehicle_ID: v.Vehicle_ID, Added_On: now_() });
+    const waiting = docRows_(kind, v).filter(function (r) { return String(r.Doc_Type) === type && !fileIdFromUrl_(r.File_URL); })[0];
+    if (waiting) {
+      const upd = { File_URL: url };
+      if (expiryIso_(f.expiry)) upd.Expiry_Date = expiryIso_(f.expiry);
+      updateFields_(SH.DOCS, waiting._row, upd);
+    } else {
+      appendRow_(SH.DOCS, { Vehicle_Number: v.Vehicle_Number, Category: KIND_LABEL[kind], Doc_Type: type,
+        Expiry_Date: expiryIso_(f.expiry), File_URL: url, Vehicle_ID: v.Vehicle_ID, Added_On: now_() });
+    }
     return url;
   });
 }
@@ -546,6 +555,7 @@ function getVehicleDocuments(auth, kind, vid, ctx) {
     return order.indexOf(String(a.Doc_Type)) - order.indexOf(String(b.Doc_Type));
   }).map(function (r) {
     const out = { docType: String(r.Doc_Type || 'Document'), expiry: expiryIso_(r.Expiry_Date), mimeType: '', data: '' };
+    if (!fileIdFromUrl_(r.File_URL)) { out.pending = true; return out; }
     try {
       const f = DriveApp.getFileById(fileIdFromUrl_(r.File_URL));
       out.mimeType = f.getMimeType();

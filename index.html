@@ -675,10 +675,11 @@
     var items = [], gal = $('gal');
     docs.forEach(function (d) {
       var slot = document.createElement('div'); slot.className = 'gitem';
-      slot.innerHTML = '<div class="gthumb">' + (d.error ? esc(d.error) : 'Loading…') + '</div>' +
+      slot.innerHTML = '<div class="gthumb">' + (d.pending ? 'Image not added yet' : d.error ? esc(d.error) : 'Loading…') + '</div>' +
         '<div class="gcap"><b>' + esc(d.docType) + '</b>' + esc(niceExpiry(d.expiry)) + '</div>';
       gal.appendChild(slot);
-      if (d.error || !d.data) return;
+      if (d.pending) slot.style.cursor = 'default';
+      if (d.pending || d.error || !d.data) return;
       var ready = /pdf/i.test(d.mimeType) ? pdfToImages(d.data)
         : Promise.resolve([b64ToBlobUrl(d.data, d.mimeType)]);
       ready.then(function (srcs) {
