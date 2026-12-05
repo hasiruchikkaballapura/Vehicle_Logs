@@ -924,6 +924,18 @@
     $('qrGo').onclick = go2;
     $('qrPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') go2(); });
   }
+  // Scanned QR sticker: the vehicle opens only after its last 4 digits (asked once per browser session)
+  function qrScanGate(v) {
+    openModal('<h3>Enter PIN</h3><div class="row2"><input id="qsPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">' +
+      '<button class="btn" id="qsGo" type="button">Open</button></div><p class="hint" id="qsMsg" style="color:#b3261e"></p>');
+    $('qsPin').focus();
+    function go2() {
+      if ($('qsPin').value.trim() !== last4(v.number)) { $('qsMsg').textContent = 'Incorrect PIN.'; return; }
+      sset('qrOk:' + v.id, true); lockedVid = v.id; closeModal(); renderAll();
+    }
+    $('qsGo').onclick = go2;
+    $('qsPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') go2(); });
+  }
   function drawQr(v) {
     var url = qrUrl(v);
     openModal('<div style="text-align:center"><div class="plate">' + esc(v.number) + '</div><div class="meta">' + esc(v.name) + '</div>' +
@@ -1289,11 +1301,11 @@
     banner('');
     run('getAppData').then(function (d) {
       DATA = d;
-      if (INIT.vid) {
-        if (findV('dept', INIT.vid)) lockedVid = INIT.vid;
-        else banner('QR vehicle "' + esc(INIT.vid) + '" was not found in Dept_Vehicles. Please choose a vehicle manually.');
-      }
+      var qrV = INIT.vid ? findV('dept', INIT.vid) : null;
+      if (INIT.vid && !qrV) banner('QR vehicle "' + esc(INIT.vid) + '" was not found in Dept_Vehicles. Please choose a vehicle manually.');
+      if (qrV && sget('qrOk:' + qrV.id)) lockedVid = qrV.id;   // PIN already entered in this session
       renderAll(); renderDirectory();
+      if (qrV && !lockedVid) qrScanGate(qrV);
     }).catch(function (e) {
       if (!AUTH) return; // lock screen is already showing
       ['fleetSelect', 'suppSelect', 'persSelect'].forEach(function (id) { $(id).innerHTML = '<option value="">Could not load vehicles</option>'; });
