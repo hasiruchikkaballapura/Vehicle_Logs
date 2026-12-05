@@ -51,8 +51,8 @@
     .meta { font-size:14px; color:var(--muted); margin-top:4px; }
     .vc-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
     .vc-office { text-align:right; margin-top:8px; }
-    .office-btn { background:none; border:1px solid var(--line); color:var(--muted); font-size:12px; padding:5px 12px; border-radius:20px; cursor:pointer; }
-    .office-btn:hover { color:var(--ink); border-color:#b9c9bf; }
+    .office-btn { background:none; border:none; color:#b4c0b9; font-size:11px; padding:2px 0; cursor:pointer; }
+    .office-btn:hover { color:var(--muted); }
     .office-menu .btn { display:block; width:100%; margin-top:8px; }
     details.card > summary { cursor:pointer; font-weight:700; list-style:none; }
     details.card > summary::-webkit-details-marker { display:none; }
@@ -846,7 +846,30 @@
   }
 
   // "Office note": one quiet button holding Edit and QR code
+  var officeOk = false;
+  try { officeOk = sessionStorage.getItem('officeOk') === '1'; } catch (e) {}
   function openOffice(v, cardEl) {
+    if (officeOk) return officeMenu(v, cardEl);
+    openModal('<h3>Office note</h3><label>Enter PIN</label>' +
+      '<input id="offPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off">' +
+      '<button type="button" class="btn" id="offGo" style="margin-top:10px">Open</button><p class="hint" id="offMsg"></p>');
+    var go_ = function () {
+      var pin = $('offPin').value.trim();
+      if (!pin) { $('offMsg').textContent = 'Enter the PIN.'; return; }
+      $('offGo').disabled = true; $('offMsg').textContent = 'Checking…';
+      run('checkOfficePin', pin).then(function () {
+        officeOk = true; try { sessionStorage.setItem('officeOk', '1'); } catch (e) {}
+        officeMenu(v, cardEl);
+      }).catch(function (e) {
+        if (!$('offGo')) return;
+        $('offGo').disabled = false; $('offMsg').textContent = errMsg(e); $('offPin').value = ''; $('offPin').focus();
+      });
+    };
+    $('offGo').onclick = go_;
+    $('offPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') go_(); });
+    $('offPin').focus();
+  }
+  function officeMenu(v, cardEl) {
     openModal('<h3>Office note — ' + esc(v.number) + '</h3><div class="office-menu">' +
       '<button type="button" class="btn ghost" id="offEdit">✏️ Edit' + (v.kind !== 'pers' ? ' photo / documents' : '') + '</button>' +
       (v.kind === 'dept' ? '<button type="button" class="btn ghost" id="offQr">▦ QR code</button>' : '') +

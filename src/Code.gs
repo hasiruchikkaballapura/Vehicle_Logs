@@ -138,6 +138,20 @@ function unlockApp(device, code) {
   return makeToken_(device, s);
 }
 
+/** "Office note" button (Edit + QR code). PIN is kept in the Settings tab (key Office_PIN), never in code. */
+function checkOfficePin(auth, pin) {
+  requireAuth_(auth);
+  const want = String(settings_().Office_PIN || '').trim();
+  if (!want) throw new Error('Office note PIN is not set up. Ask the admin.');
+  const cache = CacheService.getScriptCache();
+  const dk = 'office_' + cleanDevice_(auth.device);
+  const d = Number(cache.get(dk) || 0);
+  if (d >= UNLOCK_MAX_PER_DEVICE) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
+  if (String(pin || '').trim() !== want) { cache.put(dk, String(d + 1), 600); throw new Error('Wrong PIN.'); }
+  cache.remove(dk);
+  return true;
+}
+
 // ====== WEB APP ENTRY (data only) ======
 function doGet(e) {
   return respond_(function () {
@@ -164,7 +178,8 @@ const API_ = {
   logIndentRequest: function (a) { return logIndentRequest(a[0], a[1]); },
   getVehicleAdmin: function (a) { return getVehicleAdmin(a[0], a[1], a[2]); },
   submitQuickTrip: function (a) { return submitQuickTrip(a[0], a[1]); },
-  updateOdometer: function (a) { return updateOdometer(a[0], a[1], a[2], a[3]); }
+  updateOdometer: function (a) { return updateOdometer(a[0], a[1], a[2], a[3]); },
+  checkOfficePin: function (a) { return checkOfficePin(a[0], a[1]); }
 };
 
 function doPost(e) {
