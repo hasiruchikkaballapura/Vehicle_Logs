@@ -1,14 +1,15 @@
 # Environmental Outreach Vehicle Log
 
-Google Apps Script web app for logging trips of Department Fleet, Personal Vehicles (staff / supportive) and
-Guest / Volunteer Vehicles, with a Department Vehicles directory and an in-app document viewer.
+Google Apps Script web app for logging trips. Home screen: Outreach Vehicles (Department Fleet and Personal
+Vehicles for staff / supportive), Guest / Volunteer Vehicles (Add My Vehicle or Quick Trip Log), and a Department
+Vehicles directory with an in-app document viewer. No PINs inside the app; each phone enters the access code once.
 Trip data goes to the Google Sheet **Environmental Outreach Vehicle Log**; photos, documents and fuel bills
 go to a Drive folder **Vehicle Log Uploads** (created automatically). Only code lives here, never data or IDs
 other than the Apps Script project's Script ID.
 
 ```
 index.html           the form page, served by GitHub Pages: https://hasiruchikkaballapura.github.io/Vehicle_Logs/
-src/Code.gs          Apps Script backend (data only): sheet tabs, Drive uploads, PIN checks, fuel rules
+src/Code.gs          Apps Script backend (data only): sheet tabs, Drive uploads, documents, fuel rules
 src/appsscript.json  manifest (Asia/Kolkata, web app open to anyone with the link)
 src/.clasp.json      Script ID of the Apps Script project
 .github/workflows/deploy.yml   sends src/ to Apps Script and launches a New version
@@ -56,8 +57,8 @@ for 10 minutes (30 from all phones lock everyone for 10 minutes).
 `Staff_Log`, `Guest_Log`, `Indent_Requests`, `Vehicle_Documents` (one row per document: type, Expiry_Date, file),
 `Doc_Access_Log` (who opened which vehicle's documents), `Odometer_Updates`.
 Existing tabs are kept; missing columns are added at the end. Old tab names (Supportive_*, Personal_*) are renamed
-automatically. `Settings` holds the PINs (`ADMIN_PIN`, `Team_PIN`), `ALLOW_CNG_CASH` and `Coordinator_WhatsApp`.
-PIN values are kept only in the Sheet, never in this repository.
+automatically. `Settings` holds `ALLOW_CNG_CASH` and `Coordinator_WhatsApp`. Guest_Log has `Trip_Type`
+(Saved vehicle / One-time visit). The QR code view in the app asks for the vehicle number's last 4 digits.
 
 ## Links
 - Form: https://hasiruchikkaballapura.github.io/Vehicle_Logs/

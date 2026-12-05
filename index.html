@@ -106,6 +106,12 @@
     .dirtable th { text-align:left; font-size:12px; color:var(--muted); font-weight:600; padding:6px 6px; border-bottom:1px solid var(--line); }
     .dirtable td { padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
     .dthumb { width:56px; height:44px; border-radius:7px; background:#eef3ef center/cover no-repeat; cursor:zoom-in; display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--muted); }
+    .choice-grid { display:grid; gap:10px; margin-bottom:12px; }
+    .choice { text-align:left; background:#fff; border:2px solid var(--line); border-radius:14px; padding:14px; cursor:pointer; color:var(--ink); font-size:16px; }
+    .choice b { display:block; margin-bottom:4px; }
+    .choice span { display:block; font-size:13px; color:var(--muted); line-height:1.4; }
+    .choice.active, .choice:hover { border-color:var(--g); }
+    .choice.active { background:var(--g2); }
     .qrwrap { display:flex; justify-content:center; margin:12px 0; }
     @media (max-width:480px) { .row2 { grid-template-columns:1fr; } .cat { min-height:130px; } }
     @media print { body * { visibility:hidden; } #modal, #modal * { visibility:visible; } #modal { position:absolute; inset:0; background:#fff; } .modal-close, .noprint { display:none; } }
@@ -135,7 +141,7 @@
     <section id="view-home" class="view hidden">
       <p class="lead">Choose a vehicle category</p>
       <div class="cat-grid">
-        <button class="cat" data-go="dept" type="button">🚙<span>Department Vehicle</span></button>
+        <button class="cat" data-go="dept" type="button">🚙<span>Outreach Vehicles</span></button>
         <button class="cat" data-go="personal" type="button">🛵<span>Guest / Volunteer Vehicles</span></button>
       </div>
       <button class="dir-btn" id="dirBtn" type="button">Department Vehicles</button>
@@ -143,11 +149,15 @@
 
     <!-- ================= DEPARTMENT VEHICLES DIRECTORY (Team PIN) ================= -->
     <section id="view-directory" class="view hidden">
-      <div class="card">
+      <div class="tabs">
+        <button class="tab" data-dirtab="fleet" type="button">Department Fleet Info</button>
+        <button class="tab" data-dirtab="staff" type="button">Personal Vehicles Info</button>
+      </div>
+      <div class="card hidden" id="dirFleetCard">
         <h3>Department Fleet</h3>
         <table class="dirtable"><thead><tr><th>Vehicle</th><th>Documents</th><th>Photo</th></tr></thead><tbody id="dirFleet"></tbody></table>
       </div>
-      <div class="card">
+      <div class="card hidden" id="dirStaffCard">
         <h3>Personal Vehicles</h3>
         <table class="dirtable"><thead><tr><th>Vehicle</th><th>Documents</th><th>In-Charge / Owner</th><th>Photo</th></tr></thead><tbody id="dirStaff"></tbody></table>
       </div>
@@ -202,12 +212,8 @@
         </form>
 
         <details class="card" id="addDeptBox">
-          <summary>➕ Add Core Department Vehicle (Admin)</summary>
-          <div class="admingate" data-form="addDeptForm">
-            <label>Enter PIN</label>
-            <div class="row2"><input class="gatepin" type="password" inputmode="numeric" autocomplete="off"><button class="btn gatego" type="button">Unlock</button></div>
-          </div>
-          <form id="addDeptForm" class="hidden" autocomplete="off">
+          <summary>➕ Add Department Fleet Vehicle</summary>
+          <form id="addDeptForm" autocomplete="off">
             <div class="row2">
               <div><label>Vehicle number <span class="req">*</span></label><input name="vehicleNumber" required placeholder="TN 37 AB 1234"></div>
               <div><label>Name / model</label><input name="vehicleName" placeholder="Bolero, Tata Ace…"></div>
@@ -260,12 +266,8 @@
         </form>
 
         <details class="card">
-          <summary>➕ Add Personal Vehicle (Admin)</summary>
-          <div class="admingate" data-form="addSuppForm">
-            <label>Enter PIN</label>
-            <div class="row2"><input class="gatepin" type="password" inputmode="numeric" autocomplete="off"><button class="btn gatego" type="button">Unlock</button></div>
-          </div>
-          <form id="addSuppForm" class="hidden" autocomplete="off">
+          <summary>➕ Add Personal Vehicle</summary>
+          <form id="addSuppForm" autocomplete="off">
             <div class="row2">
               <div><label>Vehicle number <span class="req">*</span></label><input name="vehicleNumber" required placeholder="KA 04 AB 3986"></div>
               <div><label>Vehicle name / model</label><input name="vehicleName" placeholder="Honda Shine"></div>
@@ -286,8 +288,57 @@
 
     <!-- ================= PERSONAL ================= -->
     <section id="view-personal" class="view hidden">
+      <div class="choice-grid">
+        <button class="choice" id="gAddBtn" type="button"><b>➕ Add My Vehicle (Regular Support)</b>
+          <span>For regular support — saves your vehicle for seamless fuel indents and quick repeat trip logging (no documents required).</span></button>
+        <button class="choice" id="gQuickBtn" type="button"><b>⚡ Quick Trip Log (One-Time Visit)</b>
+          <span>For 1–2 day support — log a single trip right away without saving your vehicle details.</span></button>
+      </div>
+
+      <form id="addPersForm" class="card hidden" autocomplete="off">
+        <h3>Add my vehicle</h3>
+        <div class="row2">
+          <div><label>Vehicle name / model</label><input name="vehicleName" placeholder="Honda Activa"></div>
+          <div><label>Registration number <span class="req">*</span></label><input name="vehicleNumber" required placeholder="KA 04 AB 1234"></div>
+        </div>
+        <label>Fuel type(s) <span class="req">*</span></label><div class="fuelchk"></div>
+        <div class="row2">
+          <div><label>Owner / in-charge name <span class="req">*</span></label><input name="ownerName" required></div>
+          <div><label>Phone number <span class="req">*</span></label><input name="phone" type="tel" inputmode="tel" required></div>
+        </div>
+        <button class="btn full" type="submit">Save my vehicle</button>
+      </form>
+
+      <form id="quickForm" class="card hidden" autocomplete="off">
+        <h3>Quick trip log</h3>
+        <div class="row2">
+          <div><label>Name <span class="req">*</span></label><input name="driverName" required></div>
+          <div><label>Date <span class="req">*</span></label><input name="tripDate" type="date" required></div>
+        </div>
+        <div class="row2">
+          <div><label>Vehicle number <span class="req">*</span></label><input name="vehicleNumber" required placeholder="KA 04 AB 1234"></div>
+          <div><label>Phone</label><input name="phone" type="tel" inputmode="tel"></div>
+        </div>
+        <label>From <span class="req">*</span></label><input name="fromLocation" required>
+        <label>To (Enter all places visited) <span class="req">*</span></label><textarea name="toLocation" required placeholder="e.g. Kolar, Mulbagal, Srinivaspur"></textarea>
+        <div class="row2">
+          <div><label>Starting KM <span class="req">*</span></label><input name="startingKm" id="qStart" type="number" inputmode="numeric" min="0" step="any" required></div>
+          <div><label>Ending KM <span class="req">*</span></label><input name="endingKm" id="qEnd" type="number" inputmode="numeric" min="0" step="any" required></div>
+        </div>
+        <div id="qTotal" class="total">Total KM: —</div>
+        <label>Purpose / activity <span class="req">*</span></label><input name="purpose" required>
+        <label class="check"><input type="checkbox" name="fuelFilled" id="qFuel"> Fuel filled on this trip</label>
+        <div id="qFuelBox" class="subbox hidden">
+          <label>Total amount (₹) <span class="req">*</span></label><input name="fuelAmount" id="qAmt" type="number" inputmode="decimal" min="1" step="any">
+          <label>Fuel bill photo <span class="req">*</span></label><input type="file" id="qBill" accept="image/*" capture="environment">
+          <div class="warn">📌 Please also submit the <b>physical fuel bill</b> to the office for reimbursement.</div>
+        </div>
+        <label>Remarks</label><input name="remarks">
+        <button class="btn full" type="submit">Submit trip</button>
+      </form>
+
       <div class="card">
-        <label for="persSelect">Guest / volunteer vehicle (Running vehicles only)</label>
+        <label for="persSelect">Saved vehicles — pick yours to log a trip or request fuel</label>
         <select id="persSelect"><option value="">Loading vehicles…</option></select>
         <div id="persCard" class="vcard hidden"></div>
       </div>
@@ -341,24 +392,6 @@
         <div id="persList" class="vlist"></div>
       </details>
 
-      <details class="card">
-        <summary>➕ Add Guest / Volunteer Vehicle</summary>
-        <form id="addPersForm" autocomplete="off">
-          <div class="row2">
-            <div><label>Vehicle number <span class="req">*</span></label><input name="vehicleNumber" id="persNewNum" required placeholder="TN 37 AB 1234"></div>
-            <div><label>Owner name <span class="req">*</span></label><input name="ownerName" required></div>
-          </div>
-          <div class="row2">
-            <div><label>Phone</label><input name="phone" type="tel" inputmode="tel"></div>
-            <div><label>Vehicle type</label><select name="vehicleType"><option>Two-Wheeler</option><option>Four-Wheeler</option><option>Car</option><option>Jeep</option><option>Van</option><option>Pickup / Truck</option><option>Bus</option><option>Tractor</option><option>Other</option></select></div>
-          </div>
-          <label>Fuel type(s)</label><div class="fuelchk"></div>
-          <label>Current odometer (KM)</label><input name="odometer" type="number" inputmode="numeric" min="0" step="any">
-          <label>Vehicle photo (optional)</label><input type="file" name="photo" accept="image/*">
-          <label>Documents (optional)</label><div class="docpick"></div>
-          <button class="btn full" type="submit">Add vehicle</button>
-        </form>
-      </details>
     </section>
   </main>
 
@@ -371,7 +404,7 @@
   var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwXsW2bCJ4qfrrRmU21h-rtGyp0xFc8OQkl84e9gLe0RCuQf6o5N6Vf9qcq6jpAwl3Zog/exec';
 
   // Deep links: ?mode=dept&vid=XXX (QR codes), ?mode=staff (Personal Vehicles), ?mode=guest,
-  // ?team=PIN opens the Department Vehicles directory straight away.
+  // ?team (older bookmarks) opens the Department Vehicles directory straight away.
   var INIT = (function () {
     var q = new URLSearchParams(location.search);
     var mode = String(q.get('mode') || '').toLowerCase();
@@ -388,10 +421,7 @@
   function sset(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function lget(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  var GRANTS = sget('docGrants') || {};          // one pass per vehicle: { 'dept:KA09HZ8161': '...' }
-  function saveGrant(v, g) { if (!g) return; GRANTS[v.kind + ':' + v.id] = g; sset('docGrants', GRANTS); }
-  function teamPin() { return sget('teamPin') || ''; }
-  var ADMIN_PIN = '';                             // kept in memory only, after a correct PIN
+
 
   var DATA = { dept: [], supp: [], pers: [], allowCngCash: true, webAppUrl: '', today: '' };
   var PHOTO_CACHE = {};
@@ -557,13 +587,13 @@
       '<div class="vc-photo">' + (v.hasPhoto ? 'Loading photo…' : 'No photo') + '</div>' +
       '<div><div class="plate">' + esc(v.number) + '</div><div class="meta">' + meta.join(' · ') + '</div>' +
       '<div class="vc-actions">' +
-        '<button type="button" class="btn ghost small" data-act="docs">📄 Documents</button>' +
-        '<button type="button" class="btn ghost small" data-act="edit">✏️ Edit photo / documents</button>' +
+        (v.kind !== 'pers' ? '<button type="button" class="btn ghost small" data-act="docs">📄 Documents</button>' : '') +
+        '<button type="button" class="btn ghost small" data-act="edit">✏️ Edit' + (v.kind !== 'pers' ? ' photo / documents' : '') + '</button>' +
         '<button type="button" class="btn ghost small" data-act="indent">⛽ Indent in Advance</button>' +
         (v.kind === 'dept' ? '<button type="button" class="btn ghost small" data-act="qr">▦ QR code</button>' : '') +
       '</div></div>';
     el.classList.remove('hidden');
-    el.querySelector('[data-act=docs]').onclick = function () { openDocs(v); };
+    var dbtn = el.querySelector('[data-act=docs]'); if (dbtn) dbtn.onclick = function () { openDocs(v, 'Vehicle card'); };
     el.querySelector('[data-act=edit]').onclick = function () { openEdit(v, el); };
     el.querySelector('[data-act=indent]').onclick = function () { openIndent(v); };
     var q = el.querySelector('[data-act=qr]'); if (q) q.onclick = function () { showQr(v); };
@@ -588,36 +618,12 @@
 
   // ===== Documents (in-app only: no links, no downloads) =====
   function niceExpiry(iso) { return 'Expiry Date: ' + (iso ? niceDate(iso) : '—'); }
-  function openDocs(v) {
-    var access = { grant: GRANTS[v.kind + ':' + v.id] || '', teamPin: (v.kind === 'dept' || v.kind === 'supp') ? teamPin() : '' };
-    if (!access.grant && !access.teamPin) return drivingNow(v);
-    openModal('<h3>📄 ' + esc(v.number) + '</h3><p class="hint">Loading documents…</p>');
-    run('getVehicleDocuments', v.kind, v.id, access).then(function (docs) { showGallery(v, docs); })
-      .catch(function (e) {
-        if (/^LOCKED:/.test(errMsg(e))) { delete GRANTS[v.kind + ':' + v.id]; sset('docGrants', GRANTS); return drivingNow(v); }
-        openModal('<h3>📄 ' + esc(v.number) + '</h3><p class="hint" style="color:#b3261e">' + esc(errMsg(e)) + '</p>');
-      });
-  }
-
-  // "Driving Now — Unlock Vehicle Docs": records name, phone, vehicle and time; opens this vehicle only.
-  function drivingNow(v) {
+  function openDocs(v, source) {
     var nameNow = { dept: $('fleetName'), supp: $('suppName'), pers: $('persDriver') }[v.kind];
-    openModal('<h3>Driving Now — Unlock Vehicle Docs</h3>' +
-      '<p class="hint">Opens the documents of <b>' + esc(v.number) + '</b> only, on this phone, for this session.</p>' +
-      '<label>Name <span class="req">*</span></label><input id="dnName" autocomplete="name">' +
-      '<label>Phone number <span class="req">*</span></label><input id="dnPhone" type="tel" inputmode="tel" autocomplete="tel">' +
-      '<button class="btn full" id="dnGo" type="button">Driving Now — Unlock Vehicle Docs</button><p class="hint" id="dnMsg" style="color:#b3261e"></p>');
-    $('dnName').value = (nameNow && nameNow.value) || lget('vlName');
-    $('dnPhone').value = lget('vlPhone');
-    $('dnGo').onclick = function () {
-      var b = this, nm = $('dnName').value.trim(), ph = $('dnPhone').value.replace(/\D/g, '');
-      if (!nm) { $('dnMsg').textContent = 'Enter your name.'; return; }
-      if (ph.length < 10) { $('dnMsg').textContent = 'Enter a valid phone number.'; return; }
-      b.disabled = true; $('dnMsg').textContent = '';
-      run('unlockVehicleDocs', v.kind, v.id, nm, ph).then(function (g) {
-        lset('vlName', nm); lset('vlPhone', ph); saveGrant(v, g); openDocs(v);
-      }).catch(function (e) { b.disabled = false; $('dnMsg').textContent = errMsg(e); });
-    };
+    var who = { name: (nameNow && nameNow.value.trim()) || lget('vlName'), phone: lget('vlPhone'), source: source || 'Vehicle card' };
+    openModal('<h3>📄 ' + esc(v.number) + '</h3><p class="hint">Loading documents…</p>');
+    run('getVehicleDocuments', v.kind, v.id, who).then(function (docs) { showGallery(v, docs); })
+      .catch(function (e) { openModal('<h3>📄 ' + esc(v.number) + '</h3><p class="hint" style="color:#b3261e">' + esc(errMsg(e)) + '</p>'); });
   }
 
   function b64ToBlobUrl(b64, type) {
@@ -799,31 +805,23 @@
   }
 
   function openEdit(v, cardEl) {
-    openModal('<h3>✏️ Edit — ' + esc(v.number) + '</h3>' +
-      '<label>Enter PIN</label><div class="row2"><input id="editPin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" id="editGo" type="button">Continue</button></div>' +
-      '<p class="hint" id="editMsg" style="color:#b3261e"></p>');
-    if (ADMIN_PIN) $('editPin').value = ADMIN_PIN;
-    $('editGo').onclick = function () {
-      var b = this, pin = $('editPin').value.trim();
-      if (!pin) return;
-      b.disabled = true;
-      run('getVehicleAdmin', v.kind, v.id, pin).then(function (info) { ADMIN_PIN = pin; editForm(v, cardEl, pin, info); })
-        .catch(function (e) { b.disabled = false; $('editMsg').textContent = errMsg(e); });
-    };
-    if (ADMIN_PIN) $('editGo').click();
+    openModal('<h3>✏️ Edit — ' + esc(v.number) + '</h3><p class="hint">Loading…</p>');
+    run('getVehicleAdmin', v.kind, v.id).then(function (info) { editForm(v, cardEl, info); })
+      .catch(function (e) { openModal('<h3>✏️ Edit</h3><p class="hint" style="color:#b3261e">' + esc(errMsg(e)) + '</p>'); });
   }
 
-  function editForm(v, cardEl, pin, info) {
+  function editForm(v, cardEl, info) {
+    var guest = v.kind === 'pers'; // volunteers carry their own documents: no document section for them
     openModal('<h3>✏️ Edit — ' + esc(v.number) + '</h3>' +
       '<label>Fuel type(s)</label><div class="fuelchk" id="editFuels"></div>' +
       '<label>New vehicle photo (optional)</label><input type="file" id="editPhoto" accept="image/*">' +
       '<img id="editPrev" class="hidden" style="max-width:100%;max-height:200px;border-radius:8px;margin-top:6px">' +
-      (info.docs.length ? '<label>Documents already added</label><div id="editOld"></div>' : '') +
-      '<label>Add documents</label><div class="docpick" id="editDocs"></div>' +
+      (!guest && info.docs.length ? '<label>Documents already added</label><div id="editOld"></div>' : '') +
+      (!guest ? '<label>Add documents</label><div class="docpick" id="editDocs"></div>' : '') +
       '<button class="btn full" id="editSave" type="button">Save changes</button><p class="hint" id="editMsg" style="color:#b3261e"></p>');
     fuelChk($('editFuels'), info.fuels);
-    initDocPick($('editDocs'));
-    if (info.docs.length) {
+    if ($('editDocs')) initDocPick($('editDocs'));
+    if ($('editOld')) {
       $('editOld').innerHTML = info.docs.map(function (d, i) {
         return '<div class="docrow" data-row="' + d.row + '"><div class="row2">' +
           '<div><label>Document ' + (i + 1) + '</label><select class="dtype">' + docTypeOptions(d.docType) + '</select></div>' +
@@ -837,13 +835,13 @@
     $('editSave').onclick = function () {
       var b = this, msg = $('editMsg');
       var fuels = readFuels($('editFuels'));
-      if (!fuels.length && v.kind !== 'pers') { msg.textContent = 'Choose at least one fuel type.'; return; }
+      if (!fuels.length) { msg.textContent = 'Choose at least one fuel type.'; return; }
       var updates = Array.prototype.map.call(document.querySelectorAll('#editOld .docrow'), function (r) {
         return { row: Number(r.getAttribute('data-row')), docType: r.querySelector('.dtype').value, expiry: r.querySelector('.dexp').value };
       });
       b.disabled = true; b.textContent = 'Saving…'; msg.textContent = '';
       Promise.all([readInputFiles($('editPhoto')), readDocPick($('editDocs'))]).then(function (f) {
-        return run('updateVehicleFiles', v.kind, v.id, pin, { photo: f[0][0] || null, documents: f[1], fuelTypes: fuels, docUpdates: updates });
+        return run('updateVehicleFiles', v.kind, v.id, { photo: f[0][0] || null, documents: f[1], fuelTypes: fuels, docUpdates: updates });
       }).then(function (nv) {
         v.hasPhoto = nv.hasPhoto; v.hasDocs = nv.hasDocs; v.fuel = nv.fuel; v.fuels = nv.fuels;
         delete PHOTO_CACHE[v.kind + ':' + v.id];
@@ -894,21 +892,21 @@
   document.querySelectorAll('form .fuelchk').forEach(function (b) { fuelChk(b, []); });
   document.querySelectorAll('form .docpick').forEach(initDocPick);
 
-  // ----- Admin PIN gates on the "Add vehicle" sections -----
-  document.querySelectorAll('.admingate').forEach(function (g) {
-    var form = $(g.getAttribute('data-form')), inp = g.querySelector('.gatepin');
-    function open() { g.classList.add('hidden'); form.classList.remove('hidden'); }
-    g.querySelector('.gatego').onclick = function () {
-      var b = this, pin = inp.value.trim(); if (!pin) return;
-      b.disabled = true;
-      run('verifyAdminPin', pin).then(function () { ADMIN_PIN = pin; open(); })
-        .catch(function (e) { toast(errMsg(e), true); }).then(function () { b.disabled = false; });
-    };
-    g.closest('details').addEventListener('toggle', function () { if (ADMIN_PIN) open(); });
-  });
-
   function qrUrl(v) { return location.origin + location.pathname + '?mode=dept&vid=' + encodeURIComponent(v.id); }
+  function last4(n) { return String(n || '').replace(/\D/g, '').slice(-4); }
+  // QR code is locked with the vehicle's last 4 digits (no hint shown)
   function showQr(v) {
+    openModal('<h3>Enter PIN</h3><div class="row2"><input id="qrPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">' +
+      '<button class="btn" id="qrGo" type="button">Open</button></div><p class="hint" id="qrMsg" style="color:#b3261e"></p>');
+    $('qrPin').focus();
+    function go2() {
+      if ($('qrPin').value.trim() !== last4(v.number)) { $('qrMsg').textContent = 'Incorrect PIN.'; return; }
+      drawQr(v);
+    }
+    $('qrGo').onclick = go2;
+    $('qrPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') go2(); });
+  }
+  function drawQr(v) {
     var url = qrUrl(v);
     openModal('<div style="text-align:center"><div class="plate">' + esc(v.number) + '</div><div class="meta">' + esc(v.name) + '</div>' +
       '<div class="qrwrap" id="qrBox"></div><p class="hint" style="word-break:break-all">' + esc(url) + '</p>' +
@@ -930,7 +928,7 @@
   function renderAll() {
     fillSelect($('fleetSelect'), DATA.dept, 'No department vehicles yet — add one below (admin)');
     fillSelect($('suppSelect'), DATA.supp, 'No supportive vehicles yet — add one below');
-    fillSelect($('persSelect'), DATA.pers.filter(function (v) { return v.status === 'Running'; }), 'No running vehicles — add or activate one below');
+    fillSelect($('persSelect'), DATA.pers.filter(function (v) { return v.status === 'Running'; }), 'No saved vehicles yet — tap Add My Vehicle above');
     if (lockedVid) { $('fleetSelect').value = lockedVid; $('fleetSelect').disabled = true; $('fleetLock').classList.remove('hidden'); }
     onFleetChange(); onSuppChange(); onPersChange(); renderPersList();
   }
@@ -1009,7 +1007,7 @@
     if (total > 1000 && !confirm('Total KM is ' + total + ' km. Is that correct?')) return;
     busy(form, true);
     run('submitDeptLog', p).then(function (r) {
-      v.odometer = r.newOdometer; saveGrant(v, r.docGrant);
+      v.odometer = r.newOdometer;
       var keepDriver = p.driverName; form.reset(); form.querySelector('[name=driverName]').value = keepDriver;
       onFleetChange();
       toast('✅ Trip saved — ' + r.totalKm + ' km. Odometer now ' + r.newOdometer + ' km.');
@@ -1019,7 +1017,7 @@
   // Admin: add department vehicle
   $('addDeptForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var form = this, p = formValues(form); p.adminPin = ADMIN_PIN;
+    var form = this, p = formValues(form);
     p.fuelTypes = readFuels(form.querySelector('.fuelchk'));
     if (!p.fuelTypes.length) { toast('Choose at least one fuel type.', true); return; }
     busy(form, true);
@@ -1059,14 +1057,14 @@
     var p = formValues(form); p.vid = v.id; p.paymentMode = 'Indent';
     busy(form, true);
     run('submitSupportiveLog', p).then(function (r) {
-      v.lastEnd = r.lastEnd; saveGrant(v, r.docGrant); var keepName = p.driverName; form.reset(); $('suppName').value = keepName; $('suppFuelBox').classList.add('hidden'); onSuppChange();
+      v.lastEnd = r.lastEnd; var keepName = p.driverName; form.reset(); $('suppName').value = keepName; $('suppFuelBox').classList.add('hidden'); onSuppChange();
       toast('✅ Trip saved — ' + r.totalKm + ' km.');
     }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
   });
 
   $('addSuppForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var form = this, p = formValues(form); p.adminPin = ADMIN_PIN;
+    var form = this, p = formValues(form);
     p.fuelTypes = readFuels(form.querySelector('.fuelchk'));
     if (!p.fuelTypes.length) { toast('Choose at least one fuel type.', true); return; }
     busy(form, true);
@@ -1151,7 +1149,7 @@
         return run('submitPersonalLog', p);
       })
       .then(function (r) {
-        v.lastEnd = r.lastEnd; saveGrant(v, r.docGrant); var hadFuel = p.fuelFilled; form.reset(); resetKmPhotos(); updateKmMode(); $('persFuelBox').classList.add('hidden'); onPersChange();
+        v.lastEnd = r.lastEnd; var hadFuel = p.fuelFilled; form.reset(); resetKmPhotos(); updateKmMode(); $('persFuelBox').classList.add('hidden'); onPersChange();
         toast('✅ Trip saved' + (r.mode === 'photos' ? ' with KM photos.' : ' — ' + r.totalKm + ' km.') + (hadFuel ? ' Remember to submit the physical fuel bill.' : ''));
       }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
   });
@@ -1181,12 +1179,47 @@
     e.preventDefault();
     var form = this, p = formValues(form);
     p.fuelTypes = readFuels(form.querySelector('.fuelchk'));
+    if (!p.fuelTypes.length) { toast('Choose at least one fuel type.', true); return; }
+    if (String(p.phone || '').replace(/\D/g, '').length < 10) { toast('Enter a valid phone number.', true); return; }
     busy(form, true);
-    Promise.all([readInputFiles(form.querySelector('[name=photo]')), readDocPick(form.querySelector('.docpick'))])
-      .then(function (f) { p.photo = f[0][0] || null; p.documents = f[1]; return run('addPersonalVehicle', p); })
+    run('addPersonalVehicle', p)
       .then(function (v) {
         DATA.pers.push(v); form.reset(); resetPickers(form); renderAll(); $('persSelect').value = v.id; onPersChange();
-        toast('✅ ' + v.number + ' added.');
+        guestChoice(null);
+        $('persSelect').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        toast('✅ ' + v.number + ' saved. Pick it any time to log a trip or request fuel.');
+      }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
+  });
+
+  // ---------- Guest / Volunteer: two choices ----------
+  function guestChoice(which) {
+    $('gAddBtn').classList.toggle('active', which === 'add');
+    $('gQuickBtn').classList.toggle('active', which === 'quick');
+    $('addPersForm').classList.toggle('hidden', which !== 'add');
+    $('quickForm').classList.toggle('hidden', which !== 'quick');
+    if (which === 'quick') setDate($('quickForm'));
+  }
+  $('gAddBtn').addEventListener('click', function () { guestChoice($('addPersForm').classList.contains('hidden') ? 'add' : null); });
+  $('gQuickBtn').addEventListener('click', function () { guestChoice($('quickForm').classList.contains('hidden') ? 'quick' : null); });
+  ['qStart', 'qEnd'].forEach(function (id) { $(id).addEventListener('input', function () { calcTotal('q'); }); });
+  $('qFuel').addEventListener('change', function () {
+    var on = this.checked; $('qFuelBox').classList.toggle('hidden', !on); $('qAmt').required = on; $('qBill').required = on;
+  });
+  $('quickForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = this, t = calcTotal('q');
+    if (!(t > 0)) { toast('Ending KM must be greater than Starting KM.', true); return; }
+    var p = formValues(form);
+    if (p.fuelFilled) {
+      if (!(Number(p.fuelAmount) > 0)) { toast('Enter the total fuel amount (₹).', true); return; }
+      if (!$('qBill').files.length) { toast('Please attach a photo of the fuel bill.', true); return; }
+    }
+    busy(form, true);
+    (p.fuelFilled ? readInputFiles($('qBill')) : Promise.resolve([]))
+      .then(function (f) { p.fuelBill = f[0] || null; return run('submitQuickTrip', p); })
+      .then(function (r) {
+        var hadFuel = p.fuelFilled; form.reset(); $('qFuelBox').classList.add('hidden'); calcTotal('q'); setDate(form);
+        toast('✅ Trip saved — ' + r.totalKm + ' km.' + (hadFuel ? ' Remember to submit the physical fuel bill.' : ''));
       }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
   });
 
@@ -1205,6 +1238,7 @@
   function dirVehicle(ref) { var k = ref.split(':'); return findV(k[0], k.slice(1).join(':')); }
   function loadDirThumbs() {
     document.querySelectorAll('[data-dir-photo]').forEach(function (el) {
+      if (el.closest('.card.hidden')) return;
       var v = dirVehicle(el.getAttribute('data-dir-photo')); if (!v || !v.hasPhoto || el.dataset.loaded) return;
       el.dataset.loaded = '1';
       run('getVehiclePhoto', v.kind, v.id, 'thumb').then(function (src) {
@@ -1213,7 +1247,8 @@
     });
   }
   document.addEventListener('click', function (e) {
-    var d = e.target.closest('[data-dir-docs]'); if (d) { var v = dirVehicle(d.getAttribute('data-dir-docs')); if (v) openDocs(v); return; }
+    var d = e.target.closest('[data-dir-docs]'); if (d) { var v = dirVehicle(d.getAttribute('data-dir-docs')); if (v) openDocs(v, 'Department Vehicles'); return; }
+    var dt = e.target.closest('[data-dirtab]'); if (dt) { dirTab(dt.getAttribute('data-dirtab')); return; }
     var ph = e.target.closest('[data-dir-photo]');
     if (ph) {
       var pv = dirVehicle(ph.getAttribute('data-dir-photo')); if (!pv || !pv.hasPhoto) return;
@@ -1222,20 +1257,14 @@
         .then(function (src) { PHOTO_CACHE[key] = src; if (src) openViewer([{ src: src, title: (pv.name ? pv.name + ' — ' : '') + pv.number, photo: true }], 0); });
     }
   });
-  function openDirectory() { go('directory'); renderDirectory(); loadDirThumbs(); }
-  $('dirBtn').addEventListener('click', function () {
-    if (teamPin()) return openDirectory();
-    openModal('<h3>Enter PIN</h3><div class="row2"><input id="teamPinIn" type="password" inputmode="numeric" autocomplete="off"><button class="btn" id="teamGo" type="button">Open</button></div><p class="hint" id="teamMsg" style="color:#b3261e"></p>');
-    $('teamPinIn').focus();
-    function go2() {
-      var pin = $('teamPinIn').value.trim(); if (!pin) return;
-      $('teamGo').disabled = true;
-      run('verifyTeamPin', pin).then(function () { sset('teamPin', pin); closeModal(); openDirectory(); })
-        .catch(function (e) { $('teamGo').disabled = false; $('teamMsg').textContent = errMsg(e); });
-    }
-    $('teamGo').onclick = go2;
-    $('teamPinIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') go2(); });
-  });
+  function dirTab(which) {
+    document.querySelectorAll('[data-dirtab]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-dirtab') === which); });
+    $('dirFleetCard').classList.toggle('hidden', which !== 'fleet');
+    $('dirStaffCard').classList.toggle('hidden', which !== 'staff');
+    loadDirThumbs();
+  }
+  function openDirectory() { go('directory'); dirTab(null); renderDirectory(); }
+  $('dirBtn').addEventListener('click', openDirectory);
 
   // ---------- Load ----------
   function load() {
@@ -1282,10 +1311,7 @@
     else if (INIT.mode === 'guest') { go('personal'); }
     else go('home');
     load();
-    if (INIT.team) {
-      run('verifyTeamPin', INIT.team).then(function () { sset('teamPin', INIT.team); openDirectory(); })
-        .catch(function () { /* wrong link: normal home screen */ });
-    }
+    if (INIT.team) openDirectory();
   }
   if (AUTH) start(); else showLock('');
 </script>
