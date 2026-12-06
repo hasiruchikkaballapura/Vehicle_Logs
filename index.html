@@ -647,9 +647,35 @@
   function openDocs(v, source) {
     var nameNow = { dept: $('fleetName'), supp: $('suppName'), pers: $('persDriver') }[v.kind];
     var who = { name: (nameNow && nameNow.value.trim()) || lget('vlName'), phone: lget('vlPhone'), source: source || 'Vehicle card' };
+    if (who.source === 'Department Vehicles') who.docKey = teamKey();
     openModal('<h3>📄 ' + esc(v.number) + '</h3><p class="hint">Loading documents…</p>');
     run('getVehicleDocuments', v.kind, v.id, who).then(function (docs) { showGallery(v, docs); })
-      .catch(function (e) { openModal('<h3>📄 ' + esc(v.number) + '</h3><p class="hint" style="color:#b3261e">' + esc(errMsg(e)) + '</p>'); });
+      .catch(function (e) {
+        if (/^DOCS:/.test(errMsg(e))) { setTeamKey(''); return askTeamPassword(v, errMsg(e).replace(/^DOCS:\s*/, '')); }
+        openModal('<h3>📄 ' + esc(v.number) + '</h3><p class="hint" style="color:#b3261e">' + esc(errMsg(e)) + '</p>'); });
+  }
+
+  // Core Team password: only for Documents inside Department Vehicles. Asked once per browser session.
+  function teamKey() { try { return sessionStorage.getItem('teamDocsKey') || ''; } catch (e) { return ''; } }
+  function setTeamKey(k) { try { if (k) sessionStorage.setItem('teamDocsKey', k); else sessionStorage.removeItem('teamDocsKey'); } catch (e) {} }
+  function openTeamDocs(v) { if (teamKey()) openDocs(v, 'Department Vehicles'); else askTeamPassword(v, ''); }
+  function askTeamPassword(v, msg) {
+    openModal('<h3>🔒 Documents — ' + esc(v.number) + '</h3><p class="hint">Core Team only. Enter the team password.</p>' +
+      '<label>Team password</label><input id="teamPw" type="password" autocomplete="off">' +
+      '<button type="button" class="btn" id="teamGo" style="margin-top:10px">Open documents</button><p class="hint" id="teamMsg">' + esc(msg || '') + '</p>');
+    var go_ = function () {
+      var pw = $('teamPw').value;
+      if (!pw.trim()) { $('teamMsg').textContent = 'Enter the team password.'; return; }
+      $('teamGo').disabled = true; $('teamMsg').textContent = 'Checking…';
+      run('unlockTeamDocs', pw).then(function (k) { setTeamKey(k); openDocs(v, 'Department Vehicles'); })
+        .catch(function (e) {
+          if (!$('teamGo')) return;
+          $('teamGo').disabled = false; $('teamMsg').textContent = errMsg(e); $('teamPw').value = ''; $('teamPw').focus();
+        });
+    };
+    $('teamGo').onclick = go_;
+    $('teamPw').addEventListener('keydown', function (e) { if (e.key === 'Enter') go_(); });
+    $('teamPw').focus();
   }
 
   function b64ToBlobUrl(b64, type) {
@@ -1343,7 +1369,7 @@
     });
   }
   document.addEventListener('click', function (e) {
-    var d = e.target.closest('[data-dir-docs]'); if (d) { var v = dirVehicle(d.getAttribute('data-dir-docs')); if (v) openDocs(v, 'Department Vehicles'); return; }
+    var d = e.target.closest('[data-dir-docs]'); if (d) { var v = dirVehicle(d.getAttribute('data-dir-docs')); if (v) openTeamDocs(v); return; }
     var dt = e.target.closest('[data-dirtab]'); if (dt) { dirTab(dt.getAttribute('data-dirtab')); return; }
     var ph = e.target.closest('[data-dir-photo]');
     if (ph) {

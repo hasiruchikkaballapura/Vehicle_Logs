@@ -152,6 +152,30 @@ function checkOfficePin(auth, pin) {
   return true;
 }
 
+/** Core Team password for Documents inside Department Vehicles. Kept in the Settings tab (key Docs_Password), never in code. */
+function teamDocsKey_(device, pw) {
+  const sig = Utilities.computeHmacSha256Signature(device + '|docs|' + pw, authSecrets_().salt);
+  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
+}
+function unlockTeamDocs(auth, password) {
+  requireAuth_(auth);
+  const want = String(settings_().Docs_Password || '').trim();
+  if (!want) throw new Error('Team password is not set up. Ask the admin.');
+  const device = cleanDevice_(auth.device);
+  const cache = CacheService.getScriptCache(), dk = 'docspw_' + device;
+  const d = Number(cache.get(dk) || 0);
+  if (d >= UNLOCK_MAX_PER_DEVICE) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
+  if (String(password || '').trim() !== want) { cache.put(dk, String(d + 1), 600); throw new Error('Wrong password.'); }
+  cache.remove(dk);
+  return teamDocsKey_(device, want);
+}
+function requireTeamDocs_(auth, key) {
+  const want = String(settings_().Docs_Password || '').trim();
+  if (!want || !key || teamDocsKey_(cleanDevice_(auth.device), want) !== String(key)) {
+    throw new Error('DOCS: Enter the team password to open documents.');
+  }
+}
+
 // ====== WEB APP ENTRY (data only) ======
 function doGet(e) {
   return respond_(function () {
@@ -179,7 +203,8 @@ const API_ = {
   getVehicleAdmin: function (a) { return getVehicleAdmin(a[0], a[1], a[2]); },
   submitQuickTrip: function (a) { return submitQuickTrip(a[0], a[1]); },
   updateOdometer: function (a) { return updateOdometer(a[0], a[1], a[2], a[3]); },
-  checkOfficePin: function (a) { return checkOfficePin(a[0], a[1]); }
+  checkOfficePin: function (a) { return checkOfficePin(a[0], a[1]); },
+  unlockTeamDocs: function (a) { return unlockTeamDocs(a[0], a[1]); }
 };
 
 function doPost(e) {
@@ -558,6 +583,7 @@ function addDocs_(kind, v, docs) {
 function getVehicleDocuments(auth, kind, vid, ctx) {
   requireAuth_(auth);
   ctx = ctx || {};
+  if (ctx.source === 'Department Vehicles') requireTeamDocs_(auth, ctx.docKey);
   const v = findVehicle_(kind, vid);
   if (!v) throw new Error('Vehicle not found.');
   withLock_(function () {
