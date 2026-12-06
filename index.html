@@ -1113,7 +1113,24 @@
     $('fleetFuelRule').textContent = DATA.allowCngCash ? 'Department fuel must be filled on Indent. Cash is allowed only for CNG.' : 'Department fuel must be filled on Indent.';
     // default fuel type to vehicle's fuel
   }
-  $('fleetSelect').addEventListener('change', onFleetChange);
+  // Department Fleet: picking a vehicle asks its PIN (0 + last 4 digits), once per vehicle per browser session.
+  // Personal Vehicles and Guest / Volunteer need no PIN.
+  function onFleetPick() {
+    var v = curFleet();
+    if (!v || sget('qrOk:dept:' + v.id)) return onFleetChange();
+    $('fleetSelect').value = ''; onFleetChange();
+    openModal('<h3>' + esc(v.number) + '</h3><label>Enter PIN</label><div class="row2"><input id="pickPin" type="password" inputmode="numeric" maxlength="5" autocomplete="off">' +
+      '<button class="btn" id="pickGo" type="button">Open</button></div><p class="hint" id="pickMsg" style="color:#b3261e"></p>');
+    $('pickPin').focus();
+    function ok() {
+      if ($('pickPin').value.trim() !== vehiclePin(v)) { $('pickMsg').textContent = 'Incorrect PIN.'; $('pickPin').select(); return; }
+      sset('qrOk:dept:' + v.id, true); closeModal();
+      $('fleetSelect').value = v.id; onFleetChange();
+    }
+    $('pickGo').onclick = ok;
+    $('pickPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') ok(); });
+  }
+  $('fleetSelect').addEventListener('change', onFleetPick);
   $('fleetEnd').addEventListener('input', updateFleetTotal);
   $('fleetFuel').addEventListener('change', function () {
     var v = curFleet();
