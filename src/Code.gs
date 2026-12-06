@@ -149,30 +149,30 @@ function checkOfficePin(auth, pin) {
   if (d >= UNLOCK_MAX_PER_DEVICE) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
   if (String(pin || '').trim() !== want) { cache.put(dk, String(d + 1), 600); throw new Error('Wrong PIN.'); }
   cache.remove(dk);
-  return true;
+  return teamDocsKey_(cleanDevice_(auth.device), want);   // same PIN also opens Department Vehicles documents
 }
 
-/** Core Team password for Documents inside Department Vehicles. Kept in the Settings tab (key Docs_Password), never in code. */
+/** Documents inside Department Vehicles use the same Office_PIN (one PIN for both, Settings tab, never in code). */
 function teamDocsKey_(device, pw) {
   const sig = Utilities.computeHmacSha256Signature(device + '|docs|' + pw, authSecrets_().salt);
   return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
 }
 function unlockTeamDocs(auth, password) {
   requireAuth_(auth);
-  const want = String(settings_().Docs_Password || '').trim();
-  if (!want) throw new Error('Team password is not set up. Ask the admin.');
+  const want = String(settings_().Office_PIN || '').trim();
+  if (!want) throw new Error('PIN is not set up. Ask the admin.');
   const device = cleanDevice_(auth.device);
   const cache = CacheService.getScriptCache(), dk = 'docspw_' + device;
   const d = Number(cache.get(dk) || 0);
   if (d >= UNLOCK_MAX_PER_DEVICE) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
-  if (String(password || '').trim() !== want) { cache.put(dk, String(d + 1), 600); throw new Error('Wrong password.'); }
+  if (String(password || '').trim() !== want) { cache.put(dk, String(d + 1), 600); throw new Error('Wrong PIN.'); }
   cache.remove(dk);
   return teamDocsKey_(device, want);
 }
 function requireTeamDocs_(auth, key) {
-  const want = String(settings_().Docs_Password || '').trim();
+  const want = String(settings_().Office_PIN || '').trim();
   if (!want || !key || teamDocsKey_(cleanDevice_(auth.device), want) !== String(key)) {
-    throw new Error('DOCS: Enter the team password to open documents.');
+    throw new Error('DOCS: Enter the PIN to open documents.');
   }
 }
 

@@ -655,19 +655,22 @@
         openModal('<h3>📄 ' + esc(v.number) + '</h3><p class="hint" style="color:#b3261e">' + esc(errMsg(e)) + '</p>'); });
   }
 
-  // Core Team password: only for Documents inside Department Vehicles. Asked once per browser session.
+  // Documents inside Department Vehicles: same PIN as Office note. Asked once per browser session (either place).
   function teamKey() { try { return sessionStorage.getItem('teamDocsKey') || ''; } catch (e) { return ''; } }
   function setTeamKey(k) { try { if (k) sessionStorage.setItem('teamDocsKey', k); else sessionStorage.removeItem('teamDocsKey'); } catch (e) {} }
   function openTeamDocs(v) { if (teamKey()) openDocs(v, 'Department Vehicles'); else askTeamPassword(v, ''); }
   function askTeamPassword(v, msg) {
-    openModal('<h3>🔒 Documents — ' + esc(v.number) + '</h3><p class="hint">Core Team only. Enter the team password.</p>' +
-      '<label>Team password</label><input id="teamPw" type="password" autocomplete="off">' +
+    openModal('<h3>🔒 Documents — ' + esc(v.number) + '</h3><p class="hint">Core Team only.</p>' +
+      '<label>Enter PIN</label><input id="teamPw" type="password" inputmode="numeric" maxlength="8" autocomplete="off">' +
       '<button type="button" class="btn" id="teamGo" style="margin-top:10px">Open documents</button><p class="hint" id="teamMsg">' + esc(msg || '') + '</p>');
     var go_ = function () {
       var pw = $('teamPw').value;
-      if (!pw.trim()) { $('teamMsg').textContent = 'Enter the team password.'; return; }
+      if (!pw.trim()) { $('teamMsg').textContent = 'Enter the PIN.'; return; }
       $('teamGo').disabled = true; $('teamMsg').textContent = 'Checking…';
-      run('unlockTeamDocs', pw).then(function (k) { setTeamKey(k); openDocs(v, 'Department Vehicles'); })
+      run('unlockTeamDocs', pw).then(function (k) {
+        setTeamKey(k); officeOk = true; try { sessionStorage.setItem('officeOk', '1'); } catch (e) {}
+        openDocs(v, 'Department Vehicles');
+      })
         .catch(function (e) {
           if (!$('teamGo')) return;
           $('teamGo').disabled = false; $('teamMsg').textContent = errMsg(e); $('teamPw').value = ''; $('teamPw').focus();
@@ -883,8 +886,9 @@
       var pin = $('offPin').value.trim();
       if (!pin) { $('offMsg').textContent = 'Enter the PIN.'; return; }
       $('offGo').disabled = true; $('offMsg').textContent = 'Checking…';
-      run('checkOfficePin', pin).then(function () {
+      run('checkOfficePin', pin).then(function (k) {
         officeOk = true; try { sessionStorage.setItem('officeOk', '1'); } catch (e) {}
+        if (typeof k === 'string') setTeamKey(k);
         officeMenu(v, cardEl);
       }).catch(function (e) {
         if (!$('offGo')) return;
