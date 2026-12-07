@@ -103,7 +103,7 @@ function authSecrets_() {
 
 function cleanDevice_(d) {
   d = String(d || '');
-  if (!/^[A-Za-z0-9-]{16,64}$/.test(d)) throw new Error('AUTH: Please enter the access code.');
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(d)) throw new Error('AUTH: Please reload the app.');
   return d;
 }
 
@@ -113,12 +113,10 @@ function makeToken_(device, s) {
 }
 
 /** Every function the page calls checks this first. */
+// Owner 7 Dec 2026: no access code to open the app. Each phone still sends its own device id
+// (used for the PIN wrong-try limits and the Documents unlock key).
 function requireAuth_(auth) {
-  if (!auth || !auth.device || !auth.token) throw new Error('AUTH: Please enter the access code.');
-  const s = authSecrets_();
-  if (makeToken_(cleanDevice_(auth.device), s) !== String(auth.token)) {
-    throw new Error('AUTH: Access code changed. Please enter the new access code.');
-  }
+  if (!auth || !cleanDevice_(auth.device)) throw new Error('AUTH: Please reload the app.');
 }
 
 /** Called from the lock screen. Returns a token the phone keeps. */

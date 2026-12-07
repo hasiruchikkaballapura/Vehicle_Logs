@@ -490,7 +490,7 @@
   function run(fn) {
     var args = [AUTH].concat(Array.prototype.slice.call(arguments, 1));
     return rawRun(fn, args).catch(function (e) {
-      if (/^AUTH:/.test(errMsg(e))) { clearAuth(); AUTH = null; showLock(errMsg(e).replace(/^AUTH:\s*/, '')); }
+      if (/^AUTH:/.test(errMsg(e))) { clearAuth(); AUTH = { device: newDeviceId(), token: 'open' }; saveAuth(AUTH); }
       throw e;
     });
   }
@@ -1459,7 +1459,9 @@
     load();
     if (INIT.team) openDirectory();
   }
-  if (AUTH) start(); else showLock('');
+  // No access code (owner 7 Dec 2026): a new phone just gets its own device id and opens straight away.
+  if (!AUTH || !AUTH.device) { AUTH = { device: (AUTH && AUTH.device) || newDeviceId(), token: 'open' }; saveAuth(AUTH); }
+  start();
 </script>
 </body>
 </html>
