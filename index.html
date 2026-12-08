@@ -47,6 +47,8 @@
     .vcard { display:flex; gap:12px; margin-top:12px; align-items:flex-start; }
     .vc-photo { width:120px; min-width:120px; height:90px; border-radius:10px; background:#eef3ef; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:12px; color:var(--muted); text-align:center; }
     .vc-photo img { width:100%; height:100%; object-fit:cover; cursor:zoom-in; }
+    .vc-photo { position:relative; }
+    .pcount { position:absolute; right:5px; bottom:5px; background:rgba(0,0,0,.55); color:#fff; font-size:11px; padding:1px 6px; border-radius:8px; pointer-events:none; }
     .plate { display:inline-block; font-size:20px; font-weight:800; letter-spacing:1px; background:#fffbe6; border:2px solid #222; border-radius:6px; padding:2px 8px; }
     .meta { font-size:14px; color:var(--muted); margin-top:4px; }
     .vc-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
@@ -640,12 +642,31 @@
       if (!src) { box.textContent = 'No photo'; return; }
       box.innerHTML = '<img alt="Vehicle photo">';
       var img = box.querySelector('img'); img.src = src;
-      img.onclick = function () { openViewer([{ src: src, title: v.number, photo: true }], 0); };
+      img.onclick = function () { openPhotos(v, src); };
+      if ((v.photoCount || 1) > 1) box.insertAdjacentHTML('beforeend', '<span class="pcount">1/' + v.photoCount + '</span>');
       img.draggable = false; img.oncontextmenu = function (e) { e.preventDefault(); };
     }
     if (PHOTO_CACHE[key] !== undefined) return show(PHOTO_CACHE[key]);
     run('getVehiclePhoto', v.kind, v.id, 'full').then(function (src) { PHOTO_CACHE[key] = src; show(src); })
       .catch(function () { if (el.contains(box)) box.textContent = 'Photo unavailable'; });
+  }
+
+  // All photos of a vehicle in the viewer (front photo first; swipe for the rest).
+  function openPhotos(v, firstSrc) {
+    var n = v.photoCount || 1, title = (v.name ? v.name + ' — ' : '') + v.number;
+    if (n <= 1) return openViewer([{ src: firstSrc, title: title, photo: true }], 0);
+    var jobs = [Promise.resolve(firstSrc)];
+    for (var i = 1; i < n; i++) (function (i) {
+      var k = v.kind + ':' + v.id + ':' + i;
+      jobs.push(PHOTO_CACHE[k] !== undefined ? Promise.resolve(PHOTO_CACHE[k])
+        : run('getVehiclePhoto', v.kind, v.id, 'full', i).then(function (s) { PHOTO_CACHE[k] = s; return s; }).catch(function () { return ''; }));
+    })(i);
+    banner('Loading photos…');
+    Promise.all(jobs).then(function (srcs) {
+      banner('');
+      var items = srcs.filter(Boolean).map(function (s) { return { src: s, title: title, photo: true }; });
+      openViewer(items, 0);
+    });
   }
 
   // ===== Documents (in-app only: no links, no downloads) =====
@@ -1409,7 +1430,7 @@
       var pv = dirVehicle(ph.getAttribute('data-dir-photo')); if (!pv || !pv.hasPhoto) return;
       var key = pv.kind + ':' + pv.id;
       (PHOTO_CACHE[key] !== undefined ? Promise.resolve(PHOTO_CACHE[key]) : run('getVehiclePhoto', pv.kind, pv.id, 'full'))
-        .then(function (src) { PHOTO_CACHE[key] = src; if (src) openViewer([{ src: src, title: (pv.name ? pv.name + ' — ' : '') + pv.number, photo: true }], 0); });
+        .then(function (src) { PHOTO_CACHE[key] = src; if (src) openPhotos(pv, src); });
     }
   });
   function dirTab(which) {

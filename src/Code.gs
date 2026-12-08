@@ -206,7 +206,7 @@ function doGet(e) {
 const API_ = {
   unlockApp: function (a) { return unlockApp(a[0], a[1]); },
   getAppData: function (a) { return getAppData(a[0]); },
-  getVehiclePhoto: function (a) { return getVehiclePhoto(a[0], a[1], a[2], a[3]); },
+  getVehiclePhoto: function (a) { return getVehiclePhoto(a[0], a[1], a[2], a[3], a[4]); },
   getVehicleDocuments: function (a) { return getVehicleDocuments(a[0], a[1], a[2], a[3]); },
   addDeptVehicle: function (a) { return addDeptVehicle(a[0], a[1]); },
   addSupportiveVehicle: function (a) { return addSupportiveVehicle(a[0], a[1]); },
@@ -440,6 +440,7 @@ function publicVehicle_(kind, r) {
     lastEnd: r.Last_Ending_KM === '' || r.Last_Ending_KM === undefined ? '' : Number(r.Last_Ending_KM),
     status: String(r.Status || (kind === 'pers' ? 'Running' : 'Active')),
     hasPhoto: !!String(r.Photo_URL || '').trim(),
+    photoCount: photoIds_(r.Photo_URL).length,
     hasDocs: !!String(r.Document_URLs || '').trim()
   };
 }
@@ -474,6 +475,9 @@ function reqImage_(f, label) {
   if (!/^image\//i.test(String(f.mimeType || ''))) throw new Error(label + ' must be a photo.');
   return f;
 }
+
+// Photo_URL may hold several links (one per line): the first is the main (front) photo.
+function photoIds_(u) { return String(u || '').match(/[-\w]{25,}/g) || []; }
 
 function fileIdFromUrl_(u) {
   const m = String(u || '').match(/[-\w]{25,}/);
@@ -518,11 +522,11 @@ function getAppData(auth) {
 }
 
 /** Returns a data: URL for the vehicle photo, or '' if none. */
-function getVehiclePhoto(auth, kind, vid, size) {
+function getVehiclePhoto(auth, kind, vid, size, index) {
   requireAuth_(auth);
   const v = findVehicle_(kind, vid);
   if (!v) throw new Error('Vehicle not found.');
-  const id = fileIdFromUrl_(v.Photo_URL);
+  const id = photoIds_(v.Photo_URL)[Number(index) || 0];
   if (!id) return '';
   const file = DriveApp.getFileById(id);
   if (size === 'thumb') {
