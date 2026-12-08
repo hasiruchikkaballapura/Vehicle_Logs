@@ -82,7 +82,6 @@
     .dir-btn:hover { color:var(--ink); border-color:#b9c9bf; }
     .corner-row { display:flex; justify-content:flex-end; gap:8px; margin-top:22px; }
     .corner-row .dir-btn { margin:0; }
-    .ev-btn { color:var(--g); border-color:#b9d3c3; }
     #view-directory .tabs .tab { border:1px solid var(--line); background:#fff; }
     #view-directory .tabs .tab.active { border-color:var(--g); background:var(--g); }
     .quiet { display:inline-block; margin-top:4px; font-size:12px; color:#9aa8a0; cursor:pointer; user-select:none; }
@@ -173,7 +172,6 @@
       </div>
       <div class="corner-row">
         <button class="dir-btn" id="dirBtn" type="button">Department Vehicles</button>
-        <button class="dir-btn ev-btn" id="evBtn" type="button">⚡ EV Docs</button>
       </div>
     </section>
 
@@ -1382,11 +1380,17 @@
         (withOwner ? '<td>' + esc(v.owner || '—') + '</td>' : '') +
         '<td><div class="dthumb" data-dir-photo="' + v.kind + ':' + esc(v.id) + '">' + (v.hasPhoto ? '…' : 'No photo') + '</div></td></tr>';
     }
-    $('dirFleet').innerHTML = DATA.dept.length ? DATA.dept.map(function (v) { return row(v, false); }).join('') : '<tr><td colspan="3" class="hint">No vehicles yet.</td></tr>';
+    // The EV (documents only, no trip log) is listed with the Department Fleet here.
+    var fleetList = DATA.dept.concat(DATA.ev ? [DATA.ev] : []);
+    $('dirFleet').innerHTML = fleetList.length ? fleetList.map(function (v) { return row(v, false); }).join('') : '<tr><td colspan="3" class="hint">No vehicles yet.</td></tr>';
     $('dirStaff').innerHTML = DATA.supp.length ? DATA.supp.map(function (v) { return row(v, true); }).join('') : '<tr><td colspan="4" class="hint">No vehicles yet.</td></tr>';
     if (!$('view-directory').classList.contains('hidden')) loadDirThumbs();
   }
-  function dirVehicle(ref) { var k = ref.split(':'); return findV(k[0], k.slice(1).join(':')); }
+  function dirVehicle(ref) {
+    var k = ref.split(':'), id = k.slice(1).join(':');
+    if (DATA.ev && k[0] === 'dept' && DATA.ev.id === id) return DATA.ev;
+    return findV(k[0], id);
+  }
   function loadDirThumbs() {
     document.querySelectorAll('[data-dir-photo]').forEach(function (el) {
       if (el.closest('.card.hidden')) return;
@@ -1438,12 +1442,6 @@
     $('dirPw').focus();
   }
   $('dirBtn').addEventListener('click', openDirectory);
-  // EV: documents only (no trip log), open to anyone using the EV.
-  $('evBtn').addEventListener('click', function () {
-    var ev = DATA && DATA.ev;
-    if (!ev) { openModal('<h3>⚡ EV Documents</h3><p class="hint">The EV documents are not added yet.</p>'); return; }
-    openDocs(ev, 'EV button');
-  });
 
   // ---------- Load ----------
   function load() {
