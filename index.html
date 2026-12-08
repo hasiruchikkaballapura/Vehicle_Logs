@@ -80,6 +80,11 @@
     .wa-btn { display:block; width:100%; margin-top:10px; padding:12px; border-radius:10px; background:#25d366; color:#fff; font-weight:700; text-align:center; text-decoration:none; font-size:16px; }
     .dir-btn { display:block; margin:22px 0 0 auto; background:none; border:1px solid var(--line); color:var(--muted); font-size:14px; padding:8px 16px; border-radius:20px; cursor:pointer; }
     .dir-btn:hover { color:var(--ink); border-color:#b9c9bf; }
+    .corner-row { display:flex; justify-content:flex-end; gap:8px; margin-top:22px; }
+    .corner-row .dir-btn { margin:0; }
+    .ev-btn { color:var(--g); border-color:#b9d3c3; }
+    #view-directory .tabs .tab { border:1px solid var(--line); background:#fff; }
+    #view-directory .tabs .tab.active { border-color:var(--g); background:var(--g); }
     .quiet { display:inline-block; margin-top:4px; font-size:12px; color:#9aa8a0; cursor:pointer; user-select:none; }
     .quiet:hover { color:var(--muted); }
     .fuelchk { display:flex; flex-wrap:wrap; gap:6px; }
@@ -166,7 +171,10 @@
         <button class="cat" data-go="dept" type="button">🚙<span>Outreach Vehicles</span></button>
         <button class="cat" data-go="personal" type="button">🛵<span>Guest / Volunteer Vehicles</span></button>
       </div>
-      <button class="dir-btn" id="dirBtn" type="button">Department Vehicles</button>
+      <div class="corner-row">
+        <button class="dir-btn" id="dirBtn" type="button">Department Vehicles</button>
+        <button class="dir-btn ev-btn" id="evBtn" type="button">⚡ EV Docs</button>
+      </div>
     </section>
 
     <!-- ================= DEPARTMENT VEHICLES DIRECTORY (Team PIN) ================= -->
@@ -1406,8 +1414,36 @@
     $('dirStaffCard').classList.toggle('hidden', which !== 'staff');
     loadDirThumbs();
   }
-  function openDirectory() { go('directory'); dirTab(null); renderDirectory(); }
+  function showDirectory() { go('directory'); dirTab('fleet'); renderDirectory(); }
+  // Department Vehicles needs its password (Settings Dept_Vehicles_PIN) once per browser session;
+  // the same unlock also opens the documents inside.
+  function openDirectory() {
+    if (sget('dirOk') && teamKey()) return showDirectory();
+    openModal('<h3>Department Vehicles</h3><label>Enter password</label>' +
+      '<input id="dirPw" type="password" inputmode="numeric" maxlength="12" autocomplete="off">' +
+      '<button type="button" class="btn" id="dirGo" style="margin-top:10px">Open</button><p class="hint" id="dirMsg"></p>');
+    var go_ = function () {
+      var pw = $('dirPw').value.trim();
+      if (!pw) { $('dirMsg').textContent = 'Enter the password.'; return; }
+      $('dirGo').disabled = true; $('dirMsg').textContent = 'Checking…';
+      run('unlockDirectory', pw).then(function (k) {
+        setTeamKey(k); sset('dirOk', true); closeModal(); showDirectory();
+      }).catch(function (e) {
+        if (!$('dirGo')) return;
+        $('dirGo').disabled = false; $('dirMsg').textContent = errMsg(e); $('dirPw').value = ''; $('dirPw').focus();
+      });
+    };
+    $('dirGo').onclick = go_;
+    $('dirPw').addEventListener('keydown', function (e) { if (e.key === 'Enter') go_(); });
+    $('dirPw').focus();
+  }
   $('dirBtn').addEventListener('click', openDirectory);
+  // EV: documents only (no trip log), open to anyone using the EV.
+  $('evBtn').addEventListener('click', function () {
+    var ev = DATA && DATA.ev;
+    if (!ev) { openModal('<h3>⚡ EV Documents</h3><p class="hint">The EV documents are not added yet.</p>'); return; }
+    openDocs(ev, 'EV button');
+  });
 
   // ---------- Load ----------
   function load() {

@@ -157,21 +157,40 @@ function teamDocsKey_(device, pw) {
 }
 function unlockTeamDocs(auth, password) {
   requireAuth_(auth);
-  const want = String(settings_().Office_PIN || '').trim();
-  if (!want) throw new Error('PIN is not set up. Ask the admin.');
+  // Either the Office PIN or the Department Vehicles password opens these documents.
+  const s = settings_();
+  const pins = [s.Office_PIN, s.Dept_Vehicles_PIN].map(function (p) { return String(p || '').trim(); }).filter(String);
+  if (!pins.length) throw new Error('PIN is not set up. Ask the admin.');
   const device = cleanDevice_(auth.device);
   const cache = CacheService.getScriptCache(), dk = 'docspw_' + device;
   const d = Number(cache.get(dk) || 0);
   if (d >= UNLOCK_MAX_PER_DEVICE) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
-  if (String(password || '').trim() !== want) { cache.put(dk, String(d + 1), 600); throw new Error('Wrong PIN.'); }
+  const got = String(password || '').trim();
+  if (pins.indexOf(got) < 0) { cache.put(dk, String(d + 1), 600); throw new Error('Wrong PIN.'); }
   cache.remove(dk);
-  return teamDocsKey_(device, want);
+  return teamDocsKey_(device, got);
 }
 function requireTeamDocs_(auth, key) {
-  const want = String(settings_().Office_PIN || '').trim();
-  if (!want || !key || teamDocsKey_(cleanDevice_(auth.device), want) !== String(key)) {
-    throw new Error('DOCS: Enter the PIN to open documents.');
-  }
+  const s = settings_(), device = cleanDevice_(auth.device);
+  const ok = [s.Office_PIN, s.Dept_Vehicles_PIN].some(function (p) {
+    p = String(p || '').trim();
+    return p && key && teamDocsKey_(device, p) === String(key);
+  });
+  if (!ok) throw new Error('DOCS: Enter the PIN to open documents.');
+}
+
+/** Password for the "Department Vehicles" button (Settings key Dept_Vehicles_PIN). The same unlock opens its documents. */
+function unlockDirectory(auth, pin) {
+  requireAuth_(auth);
+  const want = String(settings_().Dept_Vehicles_PIN || '').trim();
+  if (!want) throw new Error('Department Vehicles password is not set up. Ask the admin.');
+  const device = cleanDevice_(auth.device);
+  const cache = CacheService.getScriptCache(), dk = 'dirpw_' + device;
+  const d = Number(cache.get(dk) || 0);
+  if (d >= UNLOCK_MAX_PER_DEVICE) throw new Error('Too many wrong attempts. Try again in 10 minutes.');
+  if (String(pin || '').trim() !== want) { cache.put(dk, String(d + 1), 600); throw new Error('Wrong password.'); }
+  cache.remove(dk);
+  return teamDocsKey_(device, want);
 }
 
 // ====== WEB APP ENTRY (data only) ======
@@ -202,7 +221,8 @@ const API_ = {
   submitQuickTrip: function (a) { return submitQuickTrip(a[0], a[1]); },
   updateOdometer: function (a) { return updateOdometer(a[0], a[1], a[2], a[3]); },
   checkOfficePin: function (a) { return checkOfficePin(a[0], a[1]); },
-  unlockTeamDocs: function (a) { return unlockTeamDocs(a[0], a[1]); }
+  unlockTeamDocs: function (a) { return unlockTeamDocs(a[0], a[1]); },
+  unlockDirectory: function (a) { return unlockDirectory(a[0], a[1]); }
 };
 
 function doPost(e) {
@@ -472,12 +492,16 @@ function whatsappNumbers_(value) {
   }).filter(function (d) { return d.length >= 11 && d.length <= 15; });
 }
 
+function isDocsOnly_(status) { return /docs\s*only/i.test(String(status || '')); }
+
 function getAppData(auth) {
   requireAuth_(auth);
   ensureAll_();
   const s = settings_();
-  const dept = readRows_(SH.DEPT).map(function (r) { return publicVehicle_('dept', r); })
-    .filter(function (v) { return v.status !== 'Inactive'; });
+  const deptAll = readRows_(SH.DEPT).map(function (r) { return publicVehicle_('dept', r); });
+  // A Dept_Vehicles row with Status "Docs only" (the EV) has documents but no trip log: it is shown only by the EV button.
+  const dept = deptAll.filter(function (v) { return v.status !== 'Inactive' && !isDocsOnly_(v.status); });
+  const ev = deptAll.filter(function (v) { return isDocsOnly_(v.status); })[0] || null;
   const supp = readRows_(SH.SUPP).map(function (r) { return publicVehicle_('supp', r); })
     .filter(function (v) { return v.status !== 'Inactive'; });
   const pers = readRows_(SH.PERS).map(function (r) { return publicVehicle_('pers', r); });
@@ -485,6 +509,7 @@ function getAppData(auth) {
     dept: dept,
     supp: supp,
     pers: pers,
+    ev: ev,
     allowCngCash: truthy_(s.ALLOW_CNG_CASH),
     coordinators: whatsappNumbers_(s.Coordinator_WhatsApp),
     webAppUrl: HOSTED_URL,
@@ -737,6 +762,7 @@ function submitDeptLog(auth, p) {
     const v = findVehicle_('dept', p.vid);
     if (!v) throw new Error('Department vehicle not found.');
     if (String(v.Status) === 'Inactive') throw new Error('This vehicle is marked Inactive.');
+    if (isDocsOnly_(v.Status)) throw new Error('This vehicle has documents only, no trip log.');
     const name = reqStr_(p.driverName, 'Name');
     const saved = Number(v.Current_Odometer_KM) || 0;
     let start = saved;
