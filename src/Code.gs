@@ -402,6 +402,22 @@ function withLock_(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
+/** Is this vehicle number already registered in any category? -> message for the person, or '' */
+function duplicateMsg_(number) {
+  const id = normId_(number);
+  if (!id) return '';
+  const kinds = ['dept', 'supp', 'pers'];
+  for (let i = 0; i < kinds.length; i++) {
+    const v = findVehicle_(kinds[i], id);
+    if (!v) continue;
+    const num = v.Vehicle_Number || number, owner = v.Owner_Name ? ' (' + v.Owner_Name + ')' : '';
+    if (kinds[i] === 'dept') return num + ' is already registered under Department Fleet. Log its trips from Outreach Vehicles → Department Fleet.';
+    if (kinds[i] === 'supp') return num + ' is already registered under Personal Vehicles' + owner + '. Log its trips from Outreach Vehicles → Personal Vehicles.';
+    return num + ' is already registered as a Guest / Volunteer vehicle' + owner + '. Pick it from the saved vehicles list and log the trip there.';
+  }
+  return '';
+}
+
 function findVehicle_(kind, vid) {
   const name = KIND_SHEET[kind];
   if (!name) throw new Error('Unknown vehicle category.');
@@ -657,7 +673,7 @@ function addDeptVehicle(auth, p) {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
     const id = normId_(number);
     if (!id) throw new Error('Vehicle number is invalid.');
-    if (findVehicle_('dept', id)) throw new Error('A department vehicle with this number already exists.');
+    const dup = duplicateMsg_(number); if (dup) throw new Error(dup);
     const odo = reqNum_(p.odometer, 'Current odometer (KM)', 0);
     const fuel = fuelText_(p.fuelTypes || p.fuelType, 'fuel type', true);
     const photo = p.photo ? saveFile_(p.photo, 'photo', id) : '';
@@ -682,7 +698,7 @@ function addSupportiveVehicle(auth, p) {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
     const id = normId_(number);
     if (!id) throw new Error('Vehicle number is invalid.');
-    if (findVehicle_('supp', id)) throw new Error('This vehicle is already in Personal Vehicles.');
+    const dup = duplicateMsg_(number); if (dup) throw new Error(dup);
     const fuel = fuelText_(p.fuelTypes || p.fuelType, 'fuel type', true);
     const photo = p.photo ? saveFile_(p.photo, 'photo', id) : '';
     const docs = addDocs_('supp', { Vehicle_ID: id, Vehicle_Number: number }, p.documents).join('\n');
@@ -703,7 +719,7 @@ function addPersonalVehicle(auth, p) {
     const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase();
     const id = normId_(number);
     if (!id) throw new Error('Vehicle number is invalid.');
-    if (findVehicle_('pers', id)) throw new Error('This vehicle is already saved. Pick it from the list below.');
+    const dup = duplicateMsg_(number); if (dup) throw new Error(dup);
     const fuel = fuelText_(p.fuelTypes || p.fuelType, 'fuel type', true);
     const phone = String(p.phone || '').replace(/\D/g, '');
     if (phone.length < 10) throw new Error('Enter a valid phone number.');
@@ -914,6 +930,7 @@ function submitQuickTrip(auth, p) {
   requireAuth_(auth);
   p = p || {};
   const number = reqStr_(p.vehicleNumber, 'Vehicle number').toUpperCase().slice(0, 20);
+  const dup = duplicateMsg_(number); if (dup) throw new Error(dup);
   const start = reqNum_(p.startingKm, 'Starting KM', 0);
   const end = reqNum_(p.endingKm, 'Ending KM', 0);
   if (end <= start) throw new Error('Ending KM must be greater than Starting KM.');
@@ -934,7 +951,13 @@ function submitQuickTrip(auth, p) {
   return withLock_(function () {
     appendRow_(SH.PERS_LOG, row);
     maybeGuestTab_(number);
-    return { logId: row.Log_ID, totalKm: end - start };
+    // How many one-time trips this number now has (to suggest saving it with "Add My Vehicle").
+    let trips = 0;
+    try {
+      const info = sheet_(SH.PERS_LOG), c = info.headers.indexOf('Vehicle_Number'), last = info.sh.getLastRow();
+      if (c > -1 && last > 1) info.sh.getRange(2, c + 1, last - 1, 1).getValues().forEach(function (r) { if (normId_(r[0]) === normId_(number)) trips++; });
+    } catch (e) {}
+    return { logId: row.Log_ID, totalKm: end - start, trips: trips };
   });
 }
 

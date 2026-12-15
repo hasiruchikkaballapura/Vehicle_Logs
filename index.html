@@ -593,6 +593,31 @@
       img.src = url;
     });
   }
+  // Warn as soon as a vehicle number that is already registered is typed (the server also refuses duplicates).
+  function registeredMsg(num) {
+    var id = String(num || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!id || !DATA) return '';
+    var lists = [['dept', 'Department Fleet'], ['supp', 'Personal Vehicles'], ['pers', 'Guest / Volunteer']];
+    for (var i = 0; i < lists.length; i++) {
+      var hit = (DATA[lists[i][0]] || []).concat(lists[i][0] === 'dept' && DATA.ev ? [DATA.ev] : [])
+        .filter(function (v) { return String(v.id).toUpperCase() === id; })[0];
+      if (hit) return '⚠️ ' + hit.number + ' is already registered under ' + lists[i][1] + (hit.owner ? ' (' + hit.owner + ')' : '') +
+        (lists[i][0] === 'pers' ? '. Pick it from the saved vehicles list.' : '. Log its trips from Outreach Vehicles.');
+    }
+    return '';
+  }
+  ['addDeptForm', 'addSuppForm', 'addPersForm', 'quickForm'].forEach(function (fid) {
+    var f = $(fid); if (!f) return;
+    var inp = f.querySelector('input[name=vehicleNumber]'); if (!inp) return;
+    var note = document.createElement('p'); note.className = 'hint dup-note'; note.style.color = '#b3261e'; note.hidden = true;
+    inp.parentNode.appendChild(note);
+    var check = function () { var m = registeredMsg(inp.value); note.textContent = m; note.hidden = !m; };
+    inp.addEventListener('input', check); inp.addEventListener('blur', check);
+    f.addEventListener('submit', function (e) {
+      var m = registeredMsg(inp.value);
+      if (m) { e.preventDefault(); e.stopImmediatePropagation(); note.textContent = m; note.hidden = false; toast(m, true); }
+    }, true);
+  });
+
   function formValues(form) {
     var o = {};
     new FormData(form).forEach(function (v, k) { if (!(v instanceof File)) o[k] = v; });
@@ -1389,7 +1414,8 @@
       .then(function (f) { p.fuelBill = f[0] || null; return run('submitQuickTrip', p); })
       .then(function (r) {
         var hadFuel = p.fuelFilled; form.reset(); $('qFuelBox').classList.add('hidden'); calcTotal('q'); setDate(form);
-        toast('✅ Trip saved — ' + r.totalKm + ' km.' + (hadFuel ? ' Remember to submit the physical fuel bill.' : ''));
+        toast('✅ Trip saved — ' + r.totalKm + ' km.' + (hadFuel ? ' Remember to submit the physical fuel bill.' : '') +
+          (r.trips > 1 ? ' This vehicle now has ' + r.trips + ' trips here — save it once with "Add My Vehicle" to log faster next time.' : ''));
       }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(form, false); });
   });
 
