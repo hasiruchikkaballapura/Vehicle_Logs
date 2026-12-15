@@ -864,6 +864,7 @@ function submitPersonalLog(auth, p) {
     }
     if (fuel) row.Fuel_Bill_URL = saveFile_(p.fuelBill, 'bill', v.Vehicle_ID);
     appendRow_(SH.PERS_LOG, row);
+    maybeGuestTab_(v.Vehicle_Number);
     const upd = { Last_Updated: now_() };
     if (mode === 'manual') upd.Last_Ending_KM = end;
     updateFields_(SH.PERS, v._row, upd);
@@ -932,8 +933,46 @@ function submitQuickTrip(auth, p) {
   }
   return withLock_(function () {
     appendRow_(SH.PERS_LOG, row);
+    maybeGuestTab_(number);
     return { logId: row.Log_ID, totalKm: end - start };
   });
+}
+
+// ---------- Guest / Volunteer: own log tab after 5 trips ----------
+const GUEST_TAB_MIN_TRIPS = 5;
+function colLetter_(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+/**
+ * When one Guest / Volunteer vehicle reaches 5 logged trips, add a tab "Guest - <number>" that lists only its trips
+ * (a FILTER on Guest_Log, so it keeps updating). Never blocks the trip: any problem here is ignored.
+ */
+function maybeGuestTab_(number) {
+  try {
+    const key = normId_(number);
+    if (!key) return;
+    const info = sheet_(SH.PERS_LOG);
+    const col = info.headers.indexOf('Vehicle_Number');
+    if (col < 0) return;
+    const last = info.sh.getLastRow();
+    if (last < 2) return;
+    const nums = info.sh.getRange(2, col + 1, last - 1, 1).getValues();
+    let count = 0;
+    nums.forEach(function (r) { if (normId_(r[0]) === key) count++; });
+    if (count < GUEST_TAB_MIN_TRIPS) return;
+    const ss = ss_();
+    const exists = ss.getSheets().some(function (sh) { const n = sh.getName(); return /^Guest - /.test(n) && normId_(n.slice(8)) === key; });
+    if (exists) return;
+    const name = ('Guest - ' + String(number).toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim()).slice(0, 90);
+    const tab = ss.insertSheet(name, ss.getSheets().length);
+    const L = colLetter_(col + 1), src = "'" + SH.PERS_LOG + "'";
+    tab.getRange('A1').setFormula('=ARRAYFORMULA(' + src + '!A1:Z1)');
+    tab.getRange('A2').setFormula('=IFERROR(FILTER(' + src + '!A2:Z, REGEXREPLACE(UPPER(' + src + '!' + L + '2:' + L + '), "[^A-Z0-9]", "")="' + key + '"), "No trips logged yet")');
+    tab.setFrozenRows(1);
+    tab.getRange('1:1').setFontWeight('bold');
+    tab.setTabColor('#7b4fa0');
+    tab.getRange('A2:A').setNumberFormat('dd mmm yyyy hh:mm');
+    const d = info.headers.indexOf('Trip_Date');
+    if (d > -1) tab.getRange(2, d + 1, tab.getMaxRows() - 1, 1).setNumberFormat('dd mmm yyyy');
+  } catch (e) { /* the trip is already saved; the tab can be added later */ }
 }
 
 // ---------- Odometer "Update" (Department Fleet) ----------
