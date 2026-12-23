@@ -874,7 +874,7 @@
         ? '<select id="indFuel">' + fl.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>'
         : '<div class="static">No fuel type registered</div>';
     openModal('<h3>⛽ Indent in Advance</h3>' +
-      '<p class="hint">Request fuel for the next day\'s plan. This opens WhatsApp with the message ready.</p>' +
+      '<p class="hint">Request fuel in advance for your trip. Fill in the details below and send it on WhatsApp.</p>' +
       '<label>Vehicle number</label><input value="' + esc(v.number) + '" disabled>' +
       // Vehicle type comes from the registered data; only if it is missing, the driver picks it.
       '<label>Vehicle type</label>' + (v.type
@@ -882,7 +882,7 @@
         : '<select id="indType"><option>Two-Wheeler</option><option>Four-Wheeler</option></select>') +
       '<label>Fuel type</label>' + fuelField +
       '<div class="row2"><div><label>Litres required <span class="req">*</span></label><input id="indLitres" type="number" inputmode="decimal" min="0" step="any"></div>' +
-      '<div><label>Needed on</label><input id="indDate" type="date" value="' + tomorrow() + '"></div></div>' +
+      '<div><label>Needed on</label><input id="indDate" type="date" value="' + today() + '"></div></div>' +
       '<label>Project / Purpose / Note (optional)</label><input id="indNote" placeholder="Type here or pick below" maxlength="200">' +
       '<div class="chips" id="indChips">' + INDENT_CHOICES.map(function (t) { return '<button type="button" class="chip">' + esc(t) + '</button>'; }).join('') + '</div>' +
       '<div id="indBtns"></div><p class="hint" id="indMsg" style="color:#b3261e"></p>');
@@ -915,7 +915,7 @@
     $('indBtns').innerHTML = nums.map(function (n, i) {
       var shown = n.length === 12 && n.indexOf('91') === 0 ? n.slice(2, 7) + ' ' + n.slice(7) : '+' + n;
       return i === 0
-        ? '<a class="wa-btn" href="#" data-i="0" target="_blank" rel="noopener">Send on WhatsApp</a>'
+        ? '<a class="wa-btn" href="#" data-i="0" target="_blank" rel="noopener">Send on WhatsApp to ' + esc(shown) + '</a>'
         : '<a class="wa-alt" href="#" data-i="' + i + '" target="_blank" rel="noopener">or send to ' + esc(shown) + '</a>';
     }).join('');
     var logged = false;
