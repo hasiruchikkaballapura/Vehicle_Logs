@@ -79,6 +79,7 @@
     .kmmode label { flex:1; min-width:140px; display:flex; align-items:center; gap:8px; margin:0; padding:10px; border:1px solid #c5d3ca; border-radius:9px; font-weight:600; cursor:pointer; }
     .kmmode input { width:20px; height:20px; }
     .kmmode label:has(input:checked) { border-color:var(--g); background:var(--g2); }
+    .wa-alt { display:block; text-align:center; margin-top:10px; font-size:13px; color:var(--muted); text-decoration:underline; }
     .wa-btn { display:block; width:100%; margin-top:10px; padding:12px; border-radius:10px; background:#25d366; color:#fff; font-weight:700; text-align:center; text-decoration:none; font-size:16px; }
     .dir-btn { display:block; margin:22px 0 0 auto; background:none; border:1px solid var(--line); color:var(--muted); font-size:14px; padding:8px 16px; border-radius:20px; cursor:pointer; }
     .dir-btn:hover { color:var(--ink); border-color:#b9c9bf; }
@@ -863,7 +864,7 @@
     var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return iso;
     return m[3] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1];
   }
-  var INDENT_CHOICES = ['Hasiru Shaale', 'School Visit'];
+  var INDENT_CHOICES = ['School Visit', 'Field Visit'];
   function openIndent(v) {
     var nums = DATA.coordinators || [], fl = liquidFuels(v);
     // One registered fuel: shown as text. Several: a dropdown with only those fuels.
@@ -875,6 +876,10 @@
     openModal('<h3>⛽ Indent in Advance</h3>' +
       '<p class="hint">Request fuel for the next day\'s plan. This opens WhatsApp with the message ready.</p>' +
       '<label>Vehicle number</label><input value="' + esc(v.number) + '" disabled>' +
+      // Vehicle type comes from the registered data; only if it is missing, the driver picks it.
+      '<label>Vehicle type</label>' + (v.type
+        ? '<div class="static">' + esc(v.type) + '</div><input type="hidden" id="indType" value="' + esc(v.type) + '">'
+        : '<select id="indType"><option>Two-Wheeler</option><option>Four-Wheeler</option></select>') +
       '<label>Fuel type</label>' + fuelField +
       '<div class="row2"><div><label>Litres required <span class="req">*</span></label><input id="indLitres" type="number" inputmode="decimal" min="0" step="any"></div>' +
       '<div><label>Needed on</label><input id="indDate" type="date" value="' + tomorrow() + '"></div></div>' +
@@ -882,7 +887,7 @@
       '<div class="chips" id="indChips">' + INDENT_CHOICES.map(function (t) { return '<button type="button" class="chip">' + esc(t) + '</button>'; }).join('') + '</div>' +
       '<div id="indBtns"></div><p class="hint" id="indMsg" style="color:#b3261e"></p>');
     function message() {
-      var lines = ['*Fuel Indent Request – Environmental Outreach*', '', 'Vehicle No: ' + v.number, 'Fuel Type: ' + $('indFuel').value,
+      var lines = ['*Fuel Indent Request – Environmental Outreach*', '', 'Vehicle No: ' + v.number, 'Vehicle Type: ' + $('indType').value, 'Fuel Type: ' + $('indFuel').value,
         'Litres Required: ' + $('indLitres').value.trim()];
       if ($('indDate').value) lines.push('Needed On: ' + niceDate($('indDate').value));
       if ($('indNote').value.trim()) lines.push('Project / Purpose: ' + $('indNote').value.trim());
@@ -906,9 +911,12 @@
       });
     });
     $('indNote').addEventListener('input', markChips);
+    // The first number is the main button; any other number is a small "or send to" link under it.
     $('indBtns').innerHTML = nums.map(function (n, i) {
       var shown = n.length === 12 && n.indexOf('91') === 0 ? n.slice(2, 7) + ' ' + n.slice(7) : '+' + n;
-      return '<a class="wa-btn" href="#" data-i="' + i + '" target="_blank" rel="noopener">Send on WhatsApp' + (nums.length > 1 ? ' to ' + esc(shown) : '') + '</a>';
+      return i === 0
+        ? '<a class="wa-btn" href="#" data-i="0" target="_blank" rel="noopener">Send on WhatsApp</a>'
+        : '<a class="wa-alt" href="#" data-i="' + i + '" target="_blank" rel="noopener">or send to ' + esc(shown) + '</a>';
     }).join('');
     var logged = false;
     $('indBtns').querySelectorAll('a').forEach(function (a) {
